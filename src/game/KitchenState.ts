@@ -940,6 +940,11 @@ export class KitchenState {
     if (coins > 0) this.credit(Math.floor(coins));
   }
 
+  /** A daily goal or login bonus paid out: credits coins and counts toward Coin Collector without touching XP, combo, streak or reputation. */
+  awardBonus(coins: number): void {
+    if (coins > 0) this.credit(Math.floor(coins));
+  }
+
   /** A finished mini-goal pays coins and XP (XP can level the player up like any other). Touches nothing else: no combo, streak, reputation or Rush. */
   awardGoal(coins: number, xp: number): void {
     this.credit(coins);
@@ -985,6 +990,9 @@ export class KitchenState {
     this.combo = 0;
     this.streak = 0;
     this.event = null;
+    this.party = null;
+    this.partyPending = false;
+    this.batDrops = 0;
     this.nextEventIn = this.cfg.events.firstAfter;
     this.emit({ type: 'reopened' });
   }

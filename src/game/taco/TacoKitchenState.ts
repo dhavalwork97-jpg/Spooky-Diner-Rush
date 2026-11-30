@@ -1036,6 +1036,9 @@ export class TacoKitchenState {
     this.combo = 0;
     this.streak = 0;
     this.event = null;
+    this.party = null;
+    this.partyPending = false;
+    this.batDrops = 0;
     this.nextEventIn = this.cfg.events.firstAfter;
     this.emit({ type: 'reopened' });
   }

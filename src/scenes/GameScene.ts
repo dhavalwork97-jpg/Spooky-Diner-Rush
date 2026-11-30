@@ -10,7 +10,8 @@ import { handleStationTap, registerStationHandler, clearStationHandlers, type Ta
 import { animGuard, fade, pop, shake } from '../anim/helpers';
 import { ParticlePool } from '../anim/ParticlePool';
 import { Atmosphere } from '../anim/atmosphere';
-import { SaveSystem } from '../systems/SaveSystem';
+import { SaveSystem, type SaveData } from '../systems/SaveSystem';
+import { AdBreakController, DebugSaveGuard, handleSceneBlur, isPortraitBlocked, shouldTickSimulation, type AdHost } from '../systems/SceneLifecycle';
 import { LocalAnalytics } from '../telemetry/LocalAnalytics';
 import { loadLazyImages } from '../views/lazyArt';
 import { modsFor } from '../game/shop';
@@ -133,12 +134,26 @@ export class GameScene extends Phaser.Scene {
   private paused = false;
   private speed = 1;
   private lastSave = 0;
+  private sceneAlive = false;
+  private readonly ads = new AdBreakController();
+  private readonly debugSave = new DebugSaveGuard<SaveData>();
 
   constructor() {
     super('Game');
   }
 
   create(data: { restaurantId?: string }): void {
+    this.sceneAlive = true;
+    this.prepTray = null;
+    this.drinkBadge = undefined;
+    this.decorViews.clear();
+    this.decorGlows = [];
+    this.selectedSlot = null;
+    this.selectedPour = null;
+    this.paused = false;
+    this.adDue = false;
+    this.ads.reset();
+    this.debugSave.reset();
     const list = this.registry.get('restaurants') as RestaurantDef[];
     this.restaurant = list.find((r) => r.id === data.restaurantId) ?? list[0];
 
@@ -155,6 +170,7 @@ export class GameScene extends Phaser.Scene {
 
     const params = new URLSearchParams(location.search);
     const debug = params.has('debug');
+    if (debug) this.debugSave.capture(SaveSystem.data);
     const save = SaveSystem.data;
     this.state = new KitchenState({ level: save.level, xp: save.xp, coins: save.coins });
     this.earnedSeen = 0;
@@ -224,7 +240,7 @@ export class GameScene extends Phaser.Scene {
     this.input.on('dragstart', this.onDragStart, this);
     this.input.on('drag', this.onDrag, this);
     this.input.on('dragend', this.onDragEnd, this);
-    this.input.keyboard?.on('keydown-Z', () => this.setShowAll(!this.showAll));
+    this.input.keyboard?.on('keydown-Z', this.toggleZones, this);
     this.input.keyboard?.on('keydown-B', this.openShop, this);
     this.input.keyboard?.on('keydown-R', this.openRecipeBook, this);
     this.input.keyboard?.on('keydown-T', this.openRestaurants, this);
@@ -280,6 +296,10 @@ export class GameScene extends Phaser.Scene {
       outline.lineStyle(3, 0xfff4dc, 0.9).strokeRoundedRect(rect.x, rect.y, rect.width, rect.height, 12);
       this.views.push({ zone, rect, outline });
     }
+  }
+
+  private toggleZones(): void {
+    this.setShowAll(!this.showAll);
   }
 
   private setShowAll(on: boolean): void {
@@ -379,7 +399,7 @@ export class GameScene extends Phaser.Scene {
     audio.unlock();
     audio.startMusic();
     audio.startAmbience();
-    if (over.length > 0 || this.paused || (window.innerWidth < 900 && window.innerHeight > window.innerWidth * 1.1)) return;
+    if (over.length > 0 || this.paused || isPortraitBlocked(window.innerWidth, window.innerHeight)) return;
     const n = logicalToNorm(pointer.worldX, pointer.worldY, this.bg);
     const zone = hitTestZone(this.restaurant.zones, n.x, n.y, TOUCH_SLOP);
     if (!zone) {
@@ -790,7 +810,7 @@ export class GameScene extends Phaser.Scene {
         {
           const bonus = DailyGoalSystem.record('burger_diner');
           if (bonus > 0) {
-            this.state.coins += bonus;
+            this.state.awardBonus(bonus);
             this.toast.show(`Daily goal complete! +${bonus} coins`);
           }
         }
@@ -1017,7 +1037,7 @@ export class GameScene extends Phaser.Scene {
     save.lastLoginDay = r.next.lastLoginDay;
     save.loginStreak = r.next.loginStreak;
     if (r.reward > 0) {
-      this.state.coins += r.reward;
+      this.state.awardBonus(r.reward);
       this.storyCard.show({ id: 'login_bonus', title: 'Welcome back!', text: `Day ${r.day} bonus: +${r.reward} coins` });
     }
     this.saveNow();
@@ -1123,8 +1143,8 @@ export class GameScene extends Phaser.Scene {
       this.badgeEvent({ type: 'coins', amount: gained });
     }
     const dtReal = Math.min(delta / 1000, 0.1);
-    const portrait = window.innerWidth < 900 && window.innerHeight > window.innerWidth * 1.1;
-    if (!this.paused && !portrait && !this.storyCard.isShowing) {
+    const portrait = isPortraitBlocked(window.innerWidth, window.innerHeight);
+    if (shouldTickSimulation({ paused: this.paused, portrait, storyShowing: this.storyCard.isShowing, adActive: this.ads.active })) {
       const dt = dtReal * this.speed;
       // run the model in small steps so a speed-up never skips a phase
       const steps = Math.max(1, Math.ceil(dt / 0.05));
@@ -1164,7 +1184,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     const cooking = this.state.vats.filter((v) => v && v.phase !== 'burnt').length + this.state.burners.filter((b) => b && b.phase !== 'burnt').length + this.state.ovens.filter((o) => o && o.phase !== 'burnt').length;
-    audio.setSizzle(this.paused || this.state.closed ? 0 : Math.min(1, cooking / 2));
+    audio.setSizzle(this.paused || portrait || this.state.closed ? 0 : Math.min(1, cooking / 2));
 
     if (time - this.lastSave > SAVE_EVERY_MS) this.saveNow();
   }
@@ -1205,6 +1225,7 @@ export class GameScene extends Phaser.Scene {
   private dayKey = '';
 
   private saveNow(): void {
+    if (!this.debugSave.canSave()) return;
     SaveSystem.data.level = this.state.level;
     SaveSystem.data.xp = this.state.xp;
     SaveSystem.data.coins = this.state.coins;
@@ -1216,74 +1237,42 @@ export class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- pause
 
-  /** True while a CrazyGames ad is on screen: the model and sound are frozen. */
-  private adActive = false;
-  private adPending = false;
+  private adDue = false;
+
+  private isModalOpen(): boolean {
+    return this.storyCard.isShowing || this.levelUpCard.isShowing || this.chestCard.isShowing;
+  }
+
+  private adHost(): AdHost {
+    return {
+      sdk: CrazyGames,
+      pauseAudio: () => {
+        audio.setSizzle(0);
+        audio.pauseAll();
+      },
+      resumeAudio: () => audio.resumeAll(),
+      setPaused: (p) => {
+        this.paused = p;
+      },
+      isClosed: () => this.state.closed,
+      canResumeGameplay: () => !this.overlay.visible && !this.isModalOpen(),
+      reopenFull: () => this.state.reopen(true),
+      setNoAdMessage: () => this.overlay.setSub('No ad available right now.\nYou can still reopen.'),
+      isAlive: () => this.sceneAlive,
+    };
+  }
 
   /**
    * A mid-game ad at a natural break. The game and sound stay frozen while it plays; `then` always runs afterwards,
-   * also when no ad was shown (no SDK, cooldown, error), so it can never block the player.
+   * also when no ad was shown (no SDK, cooldown, error, rejection), so it can never block the player.
    */
   private breakAd(then?: () => void): void {
-    // Never swallow `then`: a Reopen tap while an ad is already pending/active used to do nothing (Closed screen stuck).
-    if (this.adActive || this.adPending) {
-      // Repeated taps are one intent; never queue duplicate Reopen actions.
-      if (then && this.afterAd.length === 0) this.afterAd.push(then);
-      return;
-    }
-    this.adPending = true;
-    void CrazyGames.midgameAd(() => {
-      this.adActive = true;
-      this.paused = true;
-      audio.pauseAll();
-      CrazyGames.gameplayStop();
-    }).then(() => {
-      this.adPending = false;
-      // Always undo what the ad start did, whatever the result (timeout, error), or the game stays frozen.
-      if (this.adActive) {
-        this.adActive = false;
-        this.paused = false;
-        audio.resumeAll();
-        if (!this.state.closed) CrazyGames.gameplayStart();
-      }
-      then?.();
-      this.flushAfterAd();
-    });
+    void this.ads.breakAd(this.adHost(), then);
   }
-
-  private afterAd: (() => void)[] = [];
-
-  private flushAfterAd(): void {
-    const queued = this.afterAd.splice(0, 1);
-    for (const action of queued) action();
-  }
-
-  private adDue = false;
 
   /** Rewarded ad on the Closed screen: reopen at full reputation, but only if the ad is watched to the end. */
   private reviveWithAd(): void {
-    if (this.adActive || this.adPending || !this.state.closed) return;
-    this.adPending = true;
-    void CrazyGames.rewardedAd(() => {
-      this.adActive = true;
-      this.paused = true;
-      audio.pauseAll();
-      CrazyGames.gameplayStop();
-    }).then((finished) => {
-      this.adPending = false;
-      if (this.adActive) {
-        this.adActive = false;
-        this.paused = false;
-        audio.resumeAll();
-      }
-      if (finished) {
-        this.state.reopen(true);
-        this.afterAd.length = 0; // The rewarded revive already completed the queued Reopen intent.
-      } else {
-        this.overlay.setSub('No ad available right now.\nYou can still reopen.');
-        this.flushAfterAd();
-      }
-    });
+    void this.ads.reviveWithAd(this.adHost());
   }
 
   /** Load the diner extras art a feature will need soon (background load; views skip their art until it arrives). */
@@ -1398,34 +1387,52 @@ export class GameScene extends Phaser.Scene {
 
   /** Runs a due ad only when nothing else is open: no pause, closed overlay, story card or level-up card. */
   private runDueAd(): void {
-    if (!this.adDue || this.adActive || this.adPending) return;
-    if (this.paused || this.state.closed || this.overlay.visible || this.storyCard.isShowing || this.levelUpCard.isShowing || this.chestCard.isShowing) return;
+    if (!this.adDue || this.ads.busy) return;
+    if (this.paused || this.state.closed || this.overlay.visible || this.isModalOpen()) return;
     this.adDue = false;
     this.breakAd();
   }
 
   private onBlur(): void {
-    if (this.adActive) return;
-    if (this.paused || this.state.closed) return;
-    this.paused = true;
-    CrazyGames.gameplayStop();
-    audio.pauseAll();
-    this.overlay.show('Paused', '', 'Resume', () => {
-      this.paused = false;
-      this.overlay.hide();
-      audio.resumeAll();
-      CrazyGames.gameplayStart();
+    handleSceneBlur({
+      adActive: this.ads.active,
+      adPending: this.ads.pending,
+      paused: this.paused,
+      closed: this.state.closed,
+      overlayVisible: this.overlay.visible,
+      modalOpen: this.isModalOpen(),
+      isClosed: () => this.state.closed,
+      isModalOpen: () => this.isModalOpen(),
+      setPaused: (p) => {
+        this.paused = p;
+      },
+      pauseAudio: () => {
+        audio.setSizzle(0);
+        audio.pauseAll();
+      },
+      resumeAudio: () => audio.resumeAll(),
+      gameplayStop: () => CrazyGames.gameplayStop(),
+      gameplayStart: () => CrazyGames.gameplayStart(),
+      showPausedOverlay: (onResume) => this.overlay.show('Paused', '', 'Resume', onResume),
+      hideOverlay: () => this.overlay.hide(),
     });
   }
 
   private cleanup(): void {
-    this.saveNow();
+    this.sceneAlive = false;
+    this.ads.reset();
+    if (!this.debugSave.restore(SaveSystem.data) && this.state) this.saveNow();
+    this.prepTray = null;
+    this.drinkBadge?.destroy();
+    this.drinkBadge = undefined;
+    this.decorViews.clear();
     this.introCard.destroy();
     this.chestCard.destroy();
     this.decorGlows.forEach((g) => g.destroy());
     this.decorGlows = [];
     this.introGlow.destroy();
     this.bats.destroy();
+    this.input.keyboard?.off('keydown-Z', this.toggleZones, this);
     this.input.keyboard?.off('keydown-B', this.openShop, this);
     this.input.keyboard?.off('keydown-R', this.openRecipeBook, this);
     this.input.keyboard?.off('keydown-T', this.openRestaurants, this);
