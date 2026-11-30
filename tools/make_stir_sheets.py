@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the Taco Truck pan "stir" sheets from the Gemini sheets in tools/taco_source/incoming/.
 
-Re-runnable:  python3 tools/make_stir_sheets.py            (writes public/assets/taco/animations/pan_{red,blue}_<protein>_sheet.webp + .anim.json)
+Re-runnable:  python3 tools/make_stir_sheets.py [--only veggies]   (writes public/assets/taco/animations/pan_{red,blue}_<protein>_sheet.webp + .anim.json)
               python3 tools/make_stir_sheets.py --debug DIR  (also writes contact sheets and checks into DIR)
 
 Steps (see HANDOFF.md): key out the green, cut every frame out of its sheet by its pan, register all frames to ONE pan placement
@@ -18,6 +18,12 @@ from art_common import *  # shared keying / registration / blue turn / writing h
 # (columns, rows) of each source sheet
 GRID = {'veggies': (8, 3), 'chicken': (8, 3), 'shrimp': (8, 3), 'fish': (8, 4)}
 
+# A second Gemini sheet for the veggies' cooked look: 8 real cooked toss frames (4 columns x 2 rows, black grid lines, green background), in the
+# order rest, lift, up, peak, falling, landing, settle, rest. The first sheet had only 2 cooked frames, so the cooked loop borrowed browning frames
+# with bright raw-coloured peppers. These frames are registered together with the first sheet, so every frame sits on ONE pan placement, and
+# appear after it in the frame list (index = len(first sheet) + position here).
+EXTRA = {'veggies': dict(file='veggies_cooked_stir_sheet.webp', cols=4, rows=2, grid_px=3)}
+
 # ---------------------------------------------------------------------------------------------------------------------------
 # Frame table. Every source frame was looked at. Frame index = row * 8 + column.
 # Loop timeline (8 steps, the same in every look so two looks can be cross-faded step for step):
@@ -26,12 +32,13 @@ GRID = {'veggies': (8, 3), 'chicken': (8, 3), 'shrimp': (8, 3), 'fish': (8, 4)}
 FRAME_TABLE = {
     # veggies: row 0 bright (raw) 1-7; row 1 browning 8-15; row 2: 16,17 browned rest, 18-19 DROPPED (bright food in the browned row, mis-generated),
     # 20-21 dark toss, 22-23 dark rest (a real burnt look). Frame 0 = empty pan.
+    # cooked: the 8 extra frames 24-31 (rest, lift, up, peak, falling, landing, settle, rest) on the shared timeline: peak held for two steps, settle dropped.
+    # burnt: made from the two cooked rest frames like the other proteins (the first sheet's burnt toss frames showed bright peppers over a burnt pile).
     'veggies': dict(empty=0,
         raw=[1, 2, 3, 4, 5, 6, 7, 7],
         mid=[8, 9, 10, 11, 12, 13, 14, 15],
-        cooked=[16, 17, 12, 12, 13, 13, 14, 15],
-        burnt=[22, 22, 20, 20, 21, 21, 22, 23],
-        burnt_real=True),
+        cooked=[24, 25, 26, 27, 27, 28, 29, 31],
+        burnt=None, burnt_from='cooked'),
     # chicken: row 0 raw 0-7 (5 DROPPED: golden pieces in the raw row); row 1 browning 8-15; row 2 deep brown 16-23 (no black burnt look in the art).
     'chicken': dict(empty=None,
         raw=[0, 1, 2, 3, 4, 6, 7, 0],
@@ -79,14 +86,57 @@ def build_sheet_frames(name, placed, T, empty, stable):
         clips['burnt'] = [ia] * 7 + [ib]
     return uniq, labels, clips
 
-def main(debug_dir=None, cache_dir=None):
+def pan_width(f):
+    """Width of the pan piece (the biggest connected piece of the frame: food and steam are separate or narrower) in source pixels."""
+    m = (f['img'][..., 3] > 0.3).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.dilate(m, np.ones((5, 5), np.uint8)))
+    i = 1 + int(np.argmax(st[1:, 4]))
+    return float(st[i, 2])
+
+def rescale_frame(f, k):
+    """Resize a cut-out frame by k (premultiplied, so edges stay clean) and move its anchors with it."""
+    img = f['img'].copy()
+    img[..., :3] *= img[..., 3:4]
+    h, w = img.shape[:2]
+    img = cv2.resize(img, (max(1, round(w * k)), max(1, round(h * k))), interpolation=cv2.INTER_AREA)
+    a = np.clip(img[..., 3:4], 0, 1)
+    img[..., :3] = np.where(a > 1e-4, img[..., :3] / np.maximum(a, 1e-4), 0)
+    return dict(img=img, ox=int(f['ox'] * k), oy=int(f['oy'] * k), pan_right=f['pan_right'] * k, pan_bottom=f['pan_bottom'] * k)
+
+def blank_grid_lines(rgb, cols, rows, px):
+    """Paint the black grid lines of a contact sheet green so they key out like the background (lines sit on the cell borders)."""
+    out = rgb.copy(); H, W = out.shape[:2]
+    for c in range(1, cols):
+        x = c * W // cols
+        lo, hi = max(0, x - 12), min(W, x + 12)
+        xm = lo + int(np.argmin(out[:, lo:hi].astype(int).sum(2).mean(0)))
+        out[:, max(0, xm - px - 1):xm + px + 2] = (0, 255, 0)
+    for r in range(1, rows):
+        y = r * H // rows
+        lo, hi = max(0, y - 12), min(H, y + 12)
+        ym = lo + int(np.argmin(out[lo:hi].astype(int).sum(2).mean(1)))
+        out[max(0, ym - px - 1):ym + px + 2] = (0, 255, 0)
+    return out
+
+def main(debug_dir=None, cache_dir=None, only=None):
     cache = {}
     order = ['fish', 'veggies', 'chicken', 'shrimp']  # fish first: its empty pan is reused for the sheets that have none
     results = {}
     for name in order:
+        if only and name not in only:
+            continue  # --only veggies (chicken and shrimp also need fish in the list: they reuse its empty pan)
         cols, rows = GRID[name]
         rgb = np.asarray(Image.open(os.path.join(SRC, f'{name}_stir_sheet.webp')).convert('RGB'))
         frames = cut_frames(key_green(rgb), cols, rows)
+        n_first = len(frames)
+        if name in EXTRA:
+            ex = EXTRA[name]
+            xrgb = blank_grid_lines(np.asarray(Image.open(os.path.join(SRC, ex['file'])).convert('RGB')), ex['cols'], ex['rows'], ex['grid_px'])
+            extra = cut_frames(key_green(xrgb), ex['cols'], ex['rows'], min_pan_area=90000)  # airborne food in the peak frame is big but smaller than a pan
+            # the extra sheet has bigger cells: bring its pans to the size of the first sheet's pan (registration only searches +-12 %)
+            k = float(np.median([pan_width(frames[i]) for i in range(len(frames)) if frames[i] is not None])) / float(np.median([pan_width(f) for f in extra]))
+            print(f'{name}: extra sheet scaled by {k:.3f}')
+            frames = frames + [rescale_frame(f, k) for f in extra]
         cf = os.path.join(cache_dir, f'{name}_reg.pkl') if cache_dir else None
         if cf and os.path.exists(cf):
             placed, T = pickle.load(open(cf, 'rb'))
@@ -115,9 +165,12 @@ def main(debug_dir=None, cache_dir=None):
             cache['fish_empty_crop'] = empty[yy.min():yy.max() + 1, xx.min():xx.max() + 1].copy()
             cache['fish_empty_pr'] = xx.max() - xx.min()
             cache['fish_empty_pb'] = yy.max() - yy.min()
-        last = cols * rows - 1
-        placed[last] = remove_watermark(placed[last], empty, T, placed[last - 1])
+        for last in [cols * rows - 1] + ([n_first + EXTRA[name]['cols'] * EXTRA[name]['rows'] - 1] if name in EXTRA else []):
+            placed[last] = remove_watermark(placed[last], empty, T, placed[last - 1])  # the sparkle sits in the last frame of every sheet
         stable = stable_red([placed[i] for i in sorted(placed)])
+        if name == 'veggies':
+            # red peppers lie in the same place in many frames and were taken for pan colour (the blue pan turned them blue): keep only red that touches the pan's OUTER edge (body ring + handle)
+            stable = outer_pieces(stable, T)
         uniq, labels, clips = build_sheet_frames(name, placed, T, empty, stable)
         results[name] = dict(stable=stable, uniq=uniq, labels=labels, clips=clips, T=T, empty=empty, iou=iou, lo=lo)
         print(f'{name}: silhouette IoU (whole pan box) min {min(iou.values()):.3f}; lower pan min {min(lo.values()):.3f} mean {np.mean(list(lo.values())):.3f}')
@@ -128,15 +181,16 @@ def main(debug_dir=None, cache_dir=None):
             out, size, box = crop_and_scale(fr, r['T'], PAN_OUT_W)
             key = f'pan_{colour}_{name}'
             png = os.path.join(OUT, f'{key}_sheet.webp')
-            rows, nbytes = write_sheet(out, size, 4, png)
-            meta = dict(key=key, image=f'{key}_sheet.webp', frameWidth=size[0], frameHeight=size[1], columns=4, rows=rows, frameCount=len(out),
+            ncols = 5 if name == 'veggies' else 4  # 25 frames fit 5 x 5 with no empty cells: the taco pan sheets share an 85 MB texture budget (tests/taco_press_melt.test.ts)
+            rows, nbytes = write_sheet(out, size, ncols, png)
+            meta = dict(key=key, image=f'{key}_sheet.webp', frameWidth=size[0], frameHeight=size[1], columns=ncols, rows=rows, frameCount=len(out),
                         frameLabels=r['labels'], panBox=box,
                         stir=dict(looks=LOOKS, loop=LOOP, fps=10, empty=0, clips={k: [int(i) for i in v] for k, v in r['clips'].items()}),
                         note='Pan and food drawn together; panBox is the pan (bowl and handle) in every frame. Each look in stir.clips is an 8-step stir/toss loop with the same timeline '
                              '(rest, lift, up, peak, peak, falling, landing, rest); looks cross-fade step for step. Made by tools/make_stir_sheets.py.')
             with open(os.path.join(OUT, f'{key}_sheet.anim.json'), 'w') as f:
                 json.dump(meta, f, indent=1)
-            summary[key] = (size, len(out), rows, nbytes, size[0] * 4 * size[1] * rows * 4)
+            summary[key] = (size, len(out), rows, nbytes, size[0] * ncols * size[1] * rows * 4)
             if debug_dir and colour in ('red', 'blue'):
                 os.makedirs(debug_dir, exist_ok=True)
                 bg = np.array([70, 40, 95], np.float32)
@@ -151,4 +205,5 @@ def main(debug_dir=None, cache_dir=None):
     print_table(summary)
 
 if __name__ == '__main__':
-    main(sys.argv[sys.argv.index('--debug') + 1] if '--debug' in sys.argv else None, sys.argv[sys.argv.index('--cache') + 1] if '--cache' in sys.argv else None)
+    main(sys.argv[sys.argv.index('--debug') + 1] if '--debug' in sys.argv else None, sys.argv[sys.argv.index('--cache') + 1] if '--cache' in sys.argv else None,
+         sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None)

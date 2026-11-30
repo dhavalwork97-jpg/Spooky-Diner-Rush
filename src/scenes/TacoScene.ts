@@ -147,7 +147,7 @@ export class TacoScene extends Phaser.Scene {
       this.add.image(this.bg.x, this.bg.y, key).setOrigin(0, 0).setDisplaySize(this.bg.width, this.bg.height).setDepth(depth).setName(key);
     layer('taco_back', 0);
     // The night through the glass: a still of the scene, with the looping video over it (still only with reduced motion).
-    this.windowVideo = new WindowVideo(this, this.bg, SaveSystem.reduceMotion());
+    this.windowVideo = new WindowVideo(this, this.bg, SaveSystem.reduceMotion(), TACO_WINDOW);
     layer('taco_front', 20);
 
     const save = SaveSystem.data;

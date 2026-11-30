@@ -35,6 +35,8 @@ import { TacoTutorialView } from '../views/TacoTutorialView';
 import { ParticlePool } from '../anim/ParticlePool';
 import { arcTo, flyCoins } from '../anim/fly';
 import { audio } from '../systems/AudioSystem';
+import { WindowVideo } from '../anim/windowVideo';
+import { PIZZA_WINDOW } from '../game/pizza/pizzaWindow';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from './BootScene';
 
 const FONT = 'Fredoka, "Baloo 2", system-ui, sans-serif';
@@ -56,6 +58,7 @@ type Drag = { from: DragFrom; img: Phaser.GameObjects.Image; home: { x: number; 
 export class PizzaScene extends Phaser.Scene {
   private state!: PizzaKitchenState;
   private bg!: BackgroundPlacement;
+  private windowVideo?: WindowVideo;
   private views!: PizzaViews;
   private customers!: PizzaCustomers;
   private tickets!: PizzaTickets;
@@ -97,6 +100,7 @@ export class PizzaScene extends Phaser.Scene {
     const a = defaultPizzaConfig.art;
     this.load.image('pizza_back', `${a.folder}/${a.back}.webp`);
     this.load.image('pizza_front', `${a.folder}/${a.front}.webp`);
+    this.load.image(PIZZA_WINDOW.stillKey, PIZZA_WINDOW.stillFile);
     loadPizzaArt(this);
     this.load.on('loaderror', (file: Phaser.Loader.File) => console.error(`Missing asset: ${file.key} (${file.url})`));
   }
@@ -120,6 +124,8 @@ export class PizzaScene extends Phaser.Scene {
     this.bg = fitBackground(LOGICAL_WIDTH, LOGICAL_HEIGHT, a.width, a.height);
     const layer = (key: string, depth: number) => this.add.image(this.bg.x, this.bg.y, key).setOrigin(0, 0).setDisplaySize(this.bg.width, this.bg.height).setDepth(depth).setName(key);
     layer('pizza_back', 0);
+    // The night through the glass: a still of the scene, with the looping video over it (still only with reduced motion).
+    this.windowVideo = new WindowVideo(this, this.bg, SaveSystem.reduceMotion(), PIZZA_WINDOW);
     layer('pizza_front', 20);
 
     const save = SaveSystem.data;
@@ -539,6 +545,7 @@ export class PizzaScene extends Phaser.Scene {
   private onTap(p: Phaser.Input.Pointer, over: unknown[]): void {
     audio.unlock();
     audio.startMusic();
+    audio.startAmbience(PIZZA_WINDOW.ambience);
     if (over.length > 0 || this.adActive || this.panelOpen || this.state.closed || this.overlay.visible || this.storyCard.isShowing) return;
     if (window.innerWidth < 900 && window.innerHeight > window.innerWidth * 1.1) return; // the "rotate your device" screen is up
     const n = logicalToNorm(p.worldX, p.worldY, this.bg);
@@ -818,6 +825,9 @@ export class PizzaScene extends Phaser.Scene {
     this.fx?.destroy();
     audio.setSizzle(0);
     audio.stopMusic();
+    audio.stopAmbience();
+    this.windowVideo?.destroy();
+    this.windowVideo = undefined;
     CrazyGames.gameplayStop();
   }
 

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { TACO_WINDOW } from '../game/taco/tacoWindow';
+import type { WindowVideoConfig } from '../game/windowVideoConfig';
 import type { BackgroundPlacement } from '../kitchen/zones';
 import { fitVideo } from './videoFit';
 
@@ -8,7 +8,7 @@ const STILL_DEPTH = 0.8;
 const VIDEO_DEPTH = 0.9;
 
 /**
- * The Taco Truck's window video. The still (loaded with the scene's other art) covers the old window right away; the muted loop downloads in the
+ * A restaurant's window video (Taco Truck, Pizza Place). The still (loaded with the scene's other art) covers the old window right away; the muted loop downloads in the
  * background and plays over it. Reduced motion keeps the still only. The video pauses while the tab is hidden. Nothing here is tappable.
  */
 export class WindowVideo {
@@ -16,23 +16,23 @@ export class WindowVideo {
   private dead = false;
   private readonly area: { x: number; y: number; width: number; height: number };
 
-  constructor(private readonly scene: Phaser.Scene, bg: BackgroundPlacement, reduced: boolean) {
-    const r = TACO_WINDOW.rect;
+  constructor(private readonly scene: Phaser.Scene, bg: BackgroundPlacement, reduced: boolean, private readonly cfg: WindowVideoConfig) {
+    const r = cfg.rect;
     this.area = { x: bg.x + r.x * bg.width, y: bg.y + r.y * bg.height, width: r.width * bg.width, height: r.height * bg.height };
     const a = this.area;
-    scene.add.image(a.x, a.y, TACO_WINDOW.stillKey).setOrigin(0, 0).setDisplaySize(a.width, a.height).setDepth(STILL_DEPTH).setName(TACO_WINDOW.stillKey);
+    scene.add.image(a.x, a.y, cfg.stillKey).setOrigin(0, 0).setDisplaySize(a.width, a.height).setDepth(STILL_DEPTH).setName(cfg.stillKey);
     if (reduced) return;
     scene.game.events.on(Phaser.Core.Events.HIDDEN, this.onHidden, this);
     scene.game.events.on(Phaser.Core.Events.VISIBLE, this.onVisible, this);
-    scene.load.video(TACO_WINDOW.videoKey, [...TACO_WINDOW.videoFiles], true);
+    scene.load.video(cfg.videoKey, [...cfg.videoFiles], true);
     scene.load.once(Phaser.Loader.Events.COMPLETE, () => this.start());
     scene.load.start();
   }
 
   private start(): void {
-    if (this.dead || !this.scene.cache.video.exists(TACO_WINDOW.videoKey)) return;
+    if (this.dead || !this.scene.cache.video.exists(this.cfg.videoKey)) return;
     const a = this.area;
-    const v = this.scene.add.video(a.x, a.y, TACO_WINDOW.videoKey).setOrigin(0, 0).setDepth(VIDEO_DEPTH).setName(TACO_WINDOW.videoKey);
+    const v = this.scene.add.video(a.x, a.y, this.cfg.videoKey).setOrigin(0, 0).setDepth(VIDEO_DEPTH).setName(this.cfg.videoKey);
     fitVideo(this.scene, v, a, () => this.dead);
     v.setMute(true);
     v.play(true);
