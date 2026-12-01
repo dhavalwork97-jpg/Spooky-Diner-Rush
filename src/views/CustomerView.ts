@@ -262,7 +262,7 @@ export class CustomerView {
     this.barY = barBottom;
     this.barFrame = scene.add.image(this.x, barBottom, 'patience_bar_frame').setOrigin(0.5, 0).setDepth(311);
     this.barFrame.setScale(BAR_W / this.barFrame.width);
-    this.bar = scene.add.graphics().setDepth(310);
+    this.bar = scene.add.graphics().setDepth(312); // above the frame (311): the frame art has a solid centre
     const coin = scene.add.image(-18, 0, 'coin');
     coin.setScale(18 / coin.width);
     const priceText = scene.add.text(-4, 0, String(c.price), { fontFamily: FONT, fontSize: '20px', color: '#FFF4DC', stroke: '#2B1B17', strokeThickness: 4 }).setOrigin(0, 0.5);
