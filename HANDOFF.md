@@ -1,3 +1,13 @@
+# READY FOR PLAYTEST (2026-12-02) - Diner retention patch (owner supplied), branch feat/retention from main c274132
+Plan: apply the supplied patch (hand-place hunks that do not apply), update affected tests, run typecheck/test/build/build:crazygames, browser check. No commit/push/merge without owner approval.
+Earlier status (superseded): patch applied. Typecheck, build, build:crazygames pass. Tests 1092 pass, 3 skipped, 4 FAIL on real patch defects (left failing on purpose):
+ (1) seats drop 3 -> 2 at Lv 6; (2) arrivals slow down at Lv 3; (3) VIPs appear Lv 7-9, vanish Lv 10-13, return Lv 14; (4) story cards (Lv 7/9/14) no longer match.
+ Also seen in code: Haunted Fever toast/sound repeats on every fast serve at max combo. Next: owner decides whether to fix these.
+ Owner said fix (2026-12-01): Lv3-4 arrival gap, Lv6 seats, VIP Lv10-13, story cards, Fever toast/sound on entry only, Lv3 unlock line. In progress.
+ DONE (2026-12-02): all fixes applied; npm test 1097 pass / 3 skipped; typecheck, build, build:crazygames pass. This supersedes the "4 FAIL" status above. Owner approved commit and push to feat/retention (2026-12-02); not merged into main.
+ Open: arrivals relax to 4-8 s at Lv 5 when the 3rd seat arrives; Lv 9 and Lv 14 have no unlock line. Needs a hands-on playtest.
+Note: the Diner patience bar fix (c274132, bar drawn above its opaque frame) is already on main. Android branches still have that bug.
+
 # STATUS (2026-11-27) - Recovery 1.0 completion pass results
 Branch: `recovery/1.0`. Latest code commit at this status update: `f7473d15fc1d5860a6a783290169e9546d161aa2`. No changes were made to `main`; no merge, deployment, or CrazyGames submission was performed.
 

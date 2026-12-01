@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { withChoices } from '../game/choices';
+import { pickedOption, slotUnlocked, slotsFor, withChoices } from '../game/choices';
 import { DailyGoalPlate } from '../views/DailyGoalPlate';
 import { DailyGoalSystem } from '../systems/DailyGoalSystem';
 import { NO_PROGRESS } from '../game/dailyGoal';
@@ -14,7 +14,7 @@ import { SaveSystem, type SaveData } from '../systems/SaveSystem';
 import { AdBreakController, DebugSaveGuard, handleSceneBlur, isPortraitBlocked, shouldTickSimulation, type AdHost } from '../systems/SceneLifecycle';
 import { LocalAnalytics } from '../telemetry/LocalAnalytics';
 import { loadLazyImages } from '../views/lazyArt';
-import { modsFor } from '../game/shop';
+import { canBuy, modsFor } from '../game/shop';
 import { titleEarnedAt } from '../game/career';
 import { localDateKey } from '../game/extras';
 import { ChefTalk } from '../game/chef';
@@ -225,6 +225,7 @@ export class GameScene extends Phaser.Scene {
     this.chefTalk = new ChefTalk(this.state.cfg.chef, makeRng(Date.now()));
     new MuteButton(this);
     this.menuButtons = new MenuButtons(this, (k: MenuKind) => (k === 'shop' ? this.openShop() : k === 'book' ? this.openRecipeBook() : this.openRestaurants()), this.state.level > SaveSystem.data.recipeBookSeenLevel);
+    this.updateShopBadge();
 
     this.label = this.add
       .text(0, 0, '', { fontFamily: FONT, fontSize: '24px', color: '#FFF4DC', stroke: '#2B1B17', strokeThickness: 5 })
@@ -770,9 +771,22 @@ export class GameScene extends Phaser.Scene {
       }
       case 'comboChanged':
         this.hud.comboPop(e.combo);
-        if (e.broken) audio.play('wrong');
+        if (e.broken) {
+          audio.play('wrong');
+          if (!this.state.event) this.atmosphere?.setEventLook('none');
+        } else if (e.fever) {
+          audio.play('levelUp');
+          this.toast.show('Haunted Fever! +15% cook speed');
+          if (!this.state.event) this.atmosphere?.setEventLook('lights');
+        }
         else if (e.combo >= 3) audio.play('ding');
         break;
+      case 'perfectCook': {
+        const at = e.where === 'vat' ? this.stations.vatPos(e.index) : e.where === 'oven' ? this.stations.ovenPos(e.index) : this.stations.burnerPos(e.index);
+        this.fx.burst(at.x, at.y, 0xf6c445, 8, 36, 420);
+        this.floatText(at.x, at.y - 26, 'Perfect!', '#F6C445');
+        break;
+      }
       case 'eventStart':
         this.banner.show(e.name, e.duration);
         audio.play('ding');
@@ -811,7 +825,7 @@ export class GameScene extends Phaser.Scene {
           const bonus = DailyGoalSystem.record('burger_diner');
           if (bonus > 0) {
             this.state.awardBonus(bonus);
-            this.toast.show(`Daily goal complete! +${bonus} coins`);
+            this.toast.show(`Daily goal complete! +${bonus} coins${this.comeBackLine()}`);
           }
         }
         this.badgeEvent({ type: 'serve', rush: e.rush, atMaxCombo: e.combo >= this.state.cfg.combo.maxCombo, duringMoon: this.state.event?.def.id === 'full_moon', regular: !!e.regular });
@@ -824,6 +838,7 @@ export class GameScene extends Phaser.Scene {
           if (e.tip > 0) this.floatText(at.x, at.y + 24, `+${e.tip} tip`, '#9BE37A');
         }
         audio.play('coin');
+        this.updateShopBadge();
         this.saveNow();
         break;
       }
@@ -863,6 +878,7 @@ export class GameScene extends Phaser.Scene {
         this.syncPrepTray();
         this.hud.badgePop();
         this.levelUpCard.show(e.level, e.coins, e.unlocks, titleEarnedAt(this.state.cfg, e.level)?.title, levelUpHints(this.state.cfg, e.level));
+        this.updateShopBadge();
         this.saveNow();
         break;
       case 'closed':
@@ -986,12 +1002,22 @@ export class GameScene extends Phaser.Scene {
       current: this.restaurant.id,
       onClose: () => {
         this.syncDecor();
+        this.updateShopBadge();
         this.scene.resume();
       },
       onPick: (id: string) => startRestaurant(this, id),
     };
     this.scene.launch(key, data);
     this.scene.pause();
+  }
+
+  /** Highlight the Shop button whenever an upgrade can be bought or an unlocked Chef's Choice perk has no pick yet. */
+  private updateShopBadge(): void {
+    const s = this.state;
+    const save = SaveSystem.data;
+    const canUpgrade = s.cfg.upgrades.upgrades.some((u) => canBuy(s.cfg.upgrades.upgrades, save.owned, u.id, s.level, s.coins).ok);
+    const freePerk = slotsFor('diner').some((slot) => slotUnlocked(slot, s.level) && !pickedOption('diner', slot, save.choices, s.level));
+    this.menuButtons.setShopBadge(canUpgrade || freePerk);
   }
 
   private sayChef(line: { text: string; hold: number } | null): void {
@@ -1278,7 +1304,7 @@ export class GameScene extends Phaser.Scene {
   /** Load the diner extras art a feature will need soon (background load; views skip their art until it arrives). */
   private prepareDinerArt(): void {
     if (this.state.level >= 4) loadDinerArt(this, 'chest'); // the Lv 5 chest, and the coin bag the bat drops
-    if (this.state.level >= 7) loadDinerArt(this, 'bat');
+    if (this.state.level >= 3) loadDinerArt(this, 'bat');
     if (this.state.level >= 4) loadDinerArt(this, 'decor', () => this.syncDecor()); // the decor art (shop pieces from Lv 5 and the chest prizes)
     if (this.state.level >= 7) loadDinerArt(this, 'badges'); // the regulars' heart and the badge icons
     const burgerVariantUnlock = this.state.cfg.recipes.items.cheeseburger.unlockLevel;
@@ -1297,7 +1323,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private endEventFx(): void {
-    this.atmosphere?.setEventLook('none');
+    // A spooky event ending must not switch off the lights of a Haunted Fever that is still running.
+    this.atmosphere?.setEventLook(this.state.isFever ? 'lights' : 'none');
     this.bats.clear();
   }
 

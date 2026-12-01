@@ -4,6 +4,7 @@ import { makeRng, randInt, randRange, type Rng } from './rng';
 import { dailySpecialFor, defaultExtras, tiersEarned, type Extras } from './extras';
 import { batBagCoins } from './spooky';
 import { defaultRegularSettings, defaultRegulars, eligibleRegulars, regularTip } from './regulars';
+import { isPerfectBake, perfectTip } from './pizza/pizzaPerfect';
 
 /**
  * All gameplay state lives here. It has no Phaser code and no animation code:
@@ -44,6 +45,8 @@ export interface SlotItem {
   placed: string[];
   /** True while a burger is still waiting for layers. */
   building: boolean;
+  /** Pulled in the first half of its READY window: earns a small extra tip on serve. */
+  perfect?: boolean;
 }
 export type SlotRow = 'plate' | 'side' | 'pizza';
 export interface Slot {
@@ -70,6 +73,8 @@ export interface Customer {
   party?: number;
   /** Id of the named regular this customer is (data/regulars.json). */
   regular?: string;
+  /** Extra tip accumulated from perfect-timed dishes in this order. */
+  perfectTips?: number;
 }
 
 export type GameEvent =
@@ -94,12 +99,13 @@ export type GameEvent =
   | { type: 'arrive'; customer: number }
   | { type: 'deliver'; customer: number; slot: number; itemIndex: number; from?: PourSource; index?: number }
   | { type: 'wrongDrop'; slot: number; customer: number | null; penalty?: boolean; from?: PourSource; index?: number }
-  | { type: 'comboChanged'; combo: number; max: number; broken: boolean }
+  | { type: 'comboChanged'; combo: number; max: number; broken: boolean; fever?: boolean }
   | { type: 'eventStart'; id: string; name: string; duration: number }
   | { type: 'eventEnd'; id: string }
   | { type: 'streakBonus'; xp: number }
   | { type: 'orderDone'; customer: number; coins: number; tip: number; xp: number; fast: boolean; rush: boolean; combo: number; mult: number; regular?: string }
   | { type: 'masteryUp'; item: ItemKind; tier: string; coins: number }
+  | { type: 'perfectCook'; where: 'vat' | 'burner' | 'oven'; index: number }
   | { type: 'specialDone'; customer: number; bonus: number }
   | { type: 'angryLeave'; customer: number }
   | { type: 'leave'; customer: number }
@@ -316,6 +322,10 @@ export class KitchenState {
     const c = this.cfg.combo;
     return this.combo > 0 ? Math.min(c.maxMultiplier, 1 + c.multiplierPerStep * (this.combo - 1)) : 1;
   }
+  /** Haunted Fever: active while holding the top combo; speeds up cooking by 15%. */
+  get isFever(): boolean {
+    return this.combo >= this.cfg.combo.maxCombo;
+  }
   /** True while a waiting customer is still fast enough to earn the Rush tag. */
   isRush(c: Customer): boolean {
     return c.mood === 'waiting' && c.patience / c.patienceMax >= this.cfg.combo.rush.patienceFraction && c.delivered.some((d) => !d);
@@ -331,10 +341,11 @@ export class KitchenState {
   }
 
   private updateCooking(dt: number): void {
+    const fever = this.isFever ? 1.15 : 1;
     this.vats.forEach((v, i) => {
       if (!v) return;
       const fry = this.cfg.recipes.items[v.kind];
-      v.t = advanceCook(v.t, dt, this.mods.fryerSpeed, fry.readyAfter!);
+      v.t = advanceCook(v.t, dt, this.mods.fryerSpeed * fever, fry.readyAfter!);
       const phase = cookPhase(v.t, fry.readyAfter!, this.burnWindow(fry.burnWindow));
       if (phase !== v.phase) {
         v.phase = phase;
@@ -346,7 +357,7 @@ export class KitchenState {
     this.ovens.forEach((o, i) => {
       if (!o) return;
       const eventRate = this.event?.def.ovenSpeed ?? 1; // the Slow oven event slows the whole bake, as before
-      o.t = advanceCook(o.t, dt, this.mods.ovenSpeed * eventRate, pizza.readyAfter!, eventRate);
+      o.t = advanceCook(o.t, dt, this.mods.ovenSpeed * eventRate * fever, pizza.readyAfter!, eventRate);
       const phase = cookPhase(o.t, pizza.readyAfter!, this.burnWindow(pizza.burnWindow));
       if (phase !== o.phase) {
         o.phase = phase;
@@ -383,7 +394,7 @@ export class KitchenState {
     const burger = this.cfg.recipes.items.burger;
     this.burners.forEach((p, i) => {
       if (!p) return;
-      p.t = advanceCook(p.t, dt, this.mods.grillSpeed, burger.sideSeconds!);
+      p.t = advanceCook(p.t, dt, this.mods.grillSpeed * fever, burger.sideSeconds!);
       const phase = cookPhase(p.t, burger.sideSeconds!, this.burnWindow(burger.burnWindow));
       if (phase !== p.phase) {
         p.phase = phase;
@@ -582,9 +593,12 @@ export class KitchenState {
     }
     const slot = this.freeSlot('side');
     if (!slot) return this.invalid('The plate is full');
+    const fry = this.cfg.recipes.items[v.kind];
+    const perfect = isPerfectBake(v.t, fry.readyAfter!, this.burnWindow(fry.burnWindow));
     this.vats[vat] = null;
-    slot.item = { id: this.nextId++, kind: v.kind, placed: [], building: false };
+    slot.item = { id: this.nextId++, kind: v.kind, placed: [], building: false, ...(perfect ? { perfect: true } : {}) };
     this.emit({ type: 'collect', from: 'fryer', index: vat, slot: slot.index });
+    if (perfect) this.emit({ type: 'perfectCook', where: 'vat', index: vat });
   }
 
   // ----- oven -----
@@ -615,9 +629,12 @@ export class KitchenState {
     // A pizza has its own plates (the dough bases): burgers and drinks can never keep it in the oven to burn.
     const slot = this.freeSlot('pizza');
     if (!slot) return this.invalid('Serve a pizza first: the pizza plates are full');
+    const pizza = this.cfg.recipes.items.pizza;
+    const perfect = isPerfectBake(o.t, pizza.readyAfter!, this.burnWindow(pizza.burnWindow));
     this.ovens[oven] = null;
-    slot.item = { id: this.nextId++, kind: 'pizza', placed: [], building: false };
+    slot.item = { id: this.nextId++, kind: 'pizza', placed: [], building: false, ...(perfect ? { perfect: true } : {}) };
     this.emit({ type: 'collect', from: 'oven', index: oven, slot: slot.index });
+    if (perfect) this.emit({ type: 'perfectCook', where: 'oven', index: oven });
   }
 
   // ----- drinks and ice cream -----
@@ -681,8 +698,12 @@ export class KitchenState {
     if (!build) {
       return this.invalid(this.buildingSlots().length === 0 ? 'Tap the buns first' : this.waitingMessage());
     }
+    const burger = this.cfg.recipes.items.burger;
+    const perfect = isPerfectBake(p.t, burger.sideSeconds!, this.burnWindow(burger.burnWindow));
     this.burners[burner] = null;
+    if (perfect && build.item) build.item.perfect = true;
     this.addLayer(build, 'patty', burner);
+    if (perfect) this.emit({ type: 'perfectCook', where: 'burner', index: burner });
   }
 
   // ----- assembly -----
@@ -762,6 +783,7 @@ export class KitchenState {
     }
     slot.item = null;
     c.delivered[need] = true;
+    if (item.perfect) c.perfectTips = (c.perfectTips ?? 0) + perfectTip(this.cfg.recipes.items[item.kind].price, 0.1, this.mods.tips);
     this.emit({ type: 'deliver', customer: c.id, slot: slotIndex, itemIndex: need });
     if (isBurgerKind(item.kind)) this.burgersServed++;
     if (c.delivered.every(Boolean)) this.completeOrder(c);
@@ -805,14 +827,16 @@ export class KitchenState {
     const rush = frac >= cc.rush.patienceFraction;
     // Consecutive fast serves build the combo; a slow serve ends it.
     if (fast) {
+      const wasFever = this.isFever;
       this.combo = Math.min(cc.maxCombo, this.combo + 1);
-      this.emit({ type: 'comboChanged', combo: this.combo, max: cc.maxCombo, broken: false });
+      // `fever` marks only the serve that ENTERS the top combo, so the toast and sound do not repeat while holding it.
+      this.emit({ type: 'comboChanged', combo: this.combo, max: cc.maxCombo, broken: false, ...(!wasFever && this.isFever ? { fever: true } : {}) });
     } else this.breakCombo();
     const mult = this.comboMultiplier;
     const coinMult = this.event?.def.coinMult ?? 1;
     const baseTip = fast ? Math.round(c.price * this.cfg.xp.tipFraction * frac * type.tipMult * (rush ? cc.rush.tipMultiplier : 1) * this.mods.tips) : 0;
     const tip = c.regular ? regularTip(baseTip, defaultRegularSettings.tipBonus) : baseTip;
-    const coins = Math.round((c.price + tip) * mult * coinMult);
+    const coins = Math.round((c.price + tip) * mult * coinMult) + (c.perfectTips ?? 0);
     const baseXp = c.items.reduce((s, k) => s + this.cfg.recipes.items[k].xp, 0);
     const xp = Math.round((baseXp + (fast ? this.cfg.xp.speedBonusXp : 0) + (rush ? cc.rush.bonusXp : 0)) * mult);
     c.mood = 'happy';

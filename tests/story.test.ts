@@ -74,24 +74,24 @@ describe('seenAfter', () => {
   });
 });
 
-describe('diner story cards (Lv 7, 8, 9, 14)', () => {
-  const byLevel = (n: number) => defaultConfig.story.cards.filter((c) => c.level === n);
-  it('there is one card at each of Lv 7, 8, 9 and 14, and the old cards are still there', () => {
-    for (const n of [7, 8, 9, 14]) expect(byLevel(n)).toHaveLength(1);
-    for (const n of [1, 3, 5, 10, 15, 20]) expect(byLevel(n).length).toBeGreaterThan(0);
+describe('diner story cards follow the levels where things arrive', () => {
+  const byId = (id: string) => defaultConfig.story.cards.find((c) => c.id === id)!;
+  const levels = defaultConfig.progression.levels;
+  const firstLevel = (type: string) => levels.find((l) => (l.types?.[type] ?? 0) > 0)!.level;
+  it('there is at most one card per level (only one can ever be shown)', () => {
+    const at = defaultConfig.story.cards.map((c) => c.level);
+    expect(new Set(at).size).toBe(at.length);
   });
-  it('each is true to the data: 3 seats at Lv 7, ice cream at Lv 8, Impatient at Lv 9, VIP at Lv 14', () => {
-    const lv = (n: number) => defaultConfig.progression.levels[n - 1];
-    expect(lv(7).maxCustomers).toBe(3);
-    expect(lv(6).maxCustomers).toBe(2);
-    expect(lv(8).items).toContain('icecream');
-    expect(lv(7).items).not.toContain('icecream');
-    expect(Object.keys(lv(9).types ?? {})).toContain('impatient');
-    expect(Object.keys(lv(8).types ?? {})).not.toContain('impatient');
-    expect(Object.keys(lv(14).types ?? {})).toContain('vip');
-    expect(Object.keys(lv(13).types ?? {})).not.toContain('vip');
+  it('each is true to the data: three seats, ice cream, impatient and VIP ghosts', () => {
+    expect(byId('pizza_oven').level).toBe(levels.find((l) => l.maxCustomers === 3)!.level);
+    expect(byId('pizza_oven').text).toContain('three seats');
+    expect(byId('ice_cream').level).toBe(8);
+    expect(levels[7].items).toContain('icecream');
+    expect(levels[6].items).not.toContain('icecream');
+    expect(byId('impatient_ghosts').level).toBe(firstLevel('impatient'));
+    expect(byId('vip_ghosts').level).toBe(firstLevel('vip'));
   });
   it('texts are 160 characters or fewer', () => {
-    for (const n of [7, 8, 9, 14]) expect(byLevel(n)[0].text.length).toBeLessThanOrEqual(160);
+    for (const c of defaultConfig.story.cards) expect(c.text.length, c.id).toBeLessThanOrEqual(160);
   });
 });

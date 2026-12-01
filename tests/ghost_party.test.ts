@@ -21,8 +21,8 @@ const quiet = (k: KitchenState) => {
 };
 
 describe('Ghost Party (data)', () => {
-  it('starts at Lv 10 with a party of 3 and a 50 percent bonus', () => {
-    expect(def().minLevel).toBe(10);
+  it('starts at Lv 6 with a party of 3 and a 50 percent bonus', () => {
+    expect(def().minLevel).toBe(6);
     expect(def().party).toEqual({ size: 3, bonus: 0.5 });
   });
   it('passes validation and bad party data is caught', () => {
@@ -32,8 +32,8 @@ describe('Ghost Party (data)', () => {
     expect(errs.some((e) => e.includes('party.size'))).toBe(true);
     expect(errs.some((e) => e.includes('party.bonus'))).toBe(true);
   });
-  it('is not in the pool below Lv 10', () => {
-    expect(defaultConfig.events.events.filter((e) => e.minLevel <= 9).some((e) => e.id === 'ghost_party')).toBe(false);
+  it('is not in the pool below Lv 6', () => {
+    expect(defaultConfig.events.events.filter((e) => e.minLevel <= 5).some((e) => e.id === 'ghost_party')).toBe(false);
   });
 });
 

@@ -15,9 +15,9 @@ const finish = (k: KitchenState, c: Customer, fast: boolean) => {
 
 describe('spooky events: data', () => {
   it('the events file is valid', () => expect(validateEvents(defaultConfig.events.events)).toEqual([]));
-  it('Full Moon is Lv 4, Bat Delivery Lv 8, Haunted Lights Lv 9; the four old events are unchanged', () => {
+  it('Full Moon is Lv 4, Bat Delivery Lv 4, Haunted Lights Lv 9; the four old events are unchanged', () => {
     expect(def('full_moon').minLevel).toBe(4);
-    expect(def('bat_delivery').minLevel).toBe(8);
+    expect(def('bat_delivery').minLevel).toBe(4);
     expect(def('haunted_lights').minLevel).toBe(9);
     expect(def('lunch_rush')).toMatchObject({ minLevel: 3, duration: 25, arrivalMult: 0.6 });
     expect(def('double_coins')).toMatchObject({ minLevel: 3, duration: 30, coinMult: 2 });
@@ -68,8 +68,7 @@ describe('spooky events: which ones can start', () => {
   it('only events whose Lv is reached are picked', () => {
     expect([...started(3)].sort()).toEqual(['double_coins', 'lunch_rush']);
     expect(started(4).has('full_moon')).toBe(true);
-    expect(started(7).has('bat_delivery')).toBe(false);
-    expect(started(8).has('bat_delivery')).toBe(true);
+    expect(started(4).has('bat_delivery')).toBe(true);
     expect(started(8).has('haunted_lights')).toBe(false);
     expect(started(9).has('haunted_lights')).toBe(true);
   });

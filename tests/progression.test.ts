@@ -55,21 +55,21 @@ describe('progression data, Lv 1 to 20', () => {
       expect((l.types.regular ?? 0) / total).toBeGreaterThanOrEqual(0.5);
     }
   });
-  it('introduces impatient customers at Lv 9, VIPs at Lv 14 and critics at Lv 16, and never takes one away', () => {
+  it('introduces impatient customers at Lv 4, VIPs at Lv 7 and critics at Lv 16, and never takes one away', () => {
     const first = (type: string) => levels.find((l) => (l.types?.[type] ?? 0) > 0)?.level;
-    expect(first('impatient')).toBe(9);
-    expect(first('vip')).toBe(14);
+    expect(first('impatient')).toBe(4);
+    expect(first('vip')).toBe(7);
     expect(first('critic')).toBe(16);
     for (let i = 1; i < levels.length; i++) {
       for (const [k, w] of Object.entries(levels[i - 1].types ?? {})) if (k !== 'regular' && w > 0) expect(levels[i].types?.[k] ?? 0).toBeGreaterThan(0);
     }
-    for (const l of levels.slice(0, 8)) expect(l.types).toBeUndefined(); // Lv 1-8 stay regular only
+    for (const l of levels.slice(0, 3)) expect(l.types).toBeUndefined(); // Lv 1-3 stay regular only
   });
   it('announces each new customer type and the fourth seat in the unlock text', () => {
     const text = (n: number) => levels[n - 1].unlocks.join(' ').toLowerCase();
-    expect(text(9)).toContain('impatient');
+    expect(text(4)).toContain('impatient');
     expect(text(13)).toContain('four');
-    expect(text(14)).toContain('vip');
+    expect(text(7)).toContain('vip');
     expect(text(16)).toContain('critic');
   });
 });
@@ -189,14 +189,14 @@ describe('the model draws customer types from the level weights', () => {
     }
     return seen;
   };
-  it('Lv 8 has regular customers only, Lv 9 adds impatient ones', () => {
-    expect(Object.keys(draw(8))).toEqual(['regular']);
-    expect(draw(9).impatient).toBeGreaterThan(0);
+  it('Lv 3 has regular customers only, Lv 4 adds impatient ones', () => {
+    expect(Object.keys(draw(3))).toEqual(['regular']);
+    expect(draw(4).impatient).toBeGreaterThan(0);
   });
-  it('Lv 12 has regular and impatient customers, never VIPs or critics', () => {
+  it('Lv 12 has regular, impatient and VIP customers, never critics', () => {
     const seen = draw(12);
     expect(seen.impatient).toBeGreaterThan(0);
-    expect(seen.vip).toBeUndefined();
+    expect(seen.vip).toBeGreaterThan(0);
     expect(seen.critic).toBeUndefined();
   });
   it('Lv 20 has all four types, with regular customers the largest group', () => {

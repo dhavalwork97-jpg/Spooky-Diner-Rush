@@ -1,7 +1,7 @@
 {
   "maxCombo": 8,
   "multiplierPerStep": 0.1,
-  "maxMultiplier": 1.5,
+  "maxMultiplier": 1.7,
   "comboReputationFrom": 3,
   "comboReputationGain": 1,
   "rush": { "patienceFraction": 0.75, "tipMultiplier": 2, "bonusXp": 10 },

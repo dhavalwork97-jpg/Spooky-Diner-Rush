@@ -1,8 +1,8 @@
 {
-  "firstAfter": 75,
+  "firstAfter": 55,
   "gap": [
-    60,
-    180
+    45,
+    95
   ],
   "events": [
     {
@@ -45,7 +45,7 @@
     {
       "id": "bat_delivery",
       "name": "Bat Delivery",
-      "minLevel": 8,
+      "minLevel": 4,
       "duration": 30,
       "bat": {
         "flights": 3,
@@ -67,7 +67,7 @@
     {
       "id": "ghost_party",
       "name": "Ghost Party",
-      "minLevel": 10,
+      "minLevel": 6,
       "duration": 40,
       "party": {
         "size": 3,
