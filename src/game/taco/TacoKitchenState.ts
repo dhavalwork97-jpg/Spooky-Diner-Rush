@@ -210,7 +210,8 @@ export class TacoKitchenState {
   get levelInfo() {
     const base = levelDef(this.cfg, levelForStep(this.menuStep));
     const ramp = rampFor(this.taco, this.menuStep);
-    return { ...base, maxCustomers: Math.min(base.maxCustomers, ramp.seats), orderSize: ramp.orderSize };
+    const orderSize: [number, number] = [Math.max(base.orderSize[0], ramp.orderSize[0]), Math.min(base.orderSize[1], ramp.orderSize[1])];
+    return { ...base, maxCustomers: Math.min(base.maxCustomers, ramp.seats), orderSize };
   }
   drainEvents(): TacoEvent[] {
     const e = this.events;
