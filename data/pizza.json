@@ -740,262 +740,262 @@
     {
       "id": "dough_tray",
       "action": "dough",
-      "x": 0.145,
-      "y": 0.698996,
-      "width": 0.135,
-      "height": 0.173256
+      "x": 0.152,
+      "y": 0.695,
+      "width": 0.105,
+      "height": 0.15
     },
     {
       "id": "sauce_tomato",
       "action": "sauce",
       "arg": "tomato",
-      "x": 0.045,
-      "y": 0.483921,
-      "width": 0.055,
-      "height": 0.089615
+      "x": 0.07,
+      "y": 0.455,
+      "width": 0.05,
+      "height": 0.09
     },
     {
       "id": "sauce_bbq",
       "action": "sauce",
       "arg": "bbq",
-      "x": 0.105,
-      "y": 0.483921,
-      "width": 0.055,
-      "height": 0.089615
+      "x": 0.125,
+      "y": 0.455,
+      "width": 0.05,
+      "height": 0.09
     },
     {
       "id": "sauce_garlic",
       "action": "sauce",
       "arg": "garlic",
-      "x": 0.165,
-      "y": 0.483921,
-      "width": 0.055,
-      "height": 0.089615
+      "x": 0.179,
+      "y": 0.455,
+      "width": 0.05,
+      "height": 0.09
     },
     {
       "id": "sauce_hot",
       "action": "sauce",
       "arg": "hot",
-      "x": 0.225,
-      "y": 0.483921,
-      "width": 0.055,
-      "height": 0.089615
+      "x": 0.231,
+      "y": 0.455,
+      "width": 0.05,
+      "height": 0.09
     },
     {
       "id": "cheese_mozzarella",
       "action": "cheese",
       "arg": "mozzarella",
-      "x": 0.285,
-      "y": 0.746791,
-      "width": 0.04,
-      "height": 0.089615
+      "x": 0.271,
+      "y": 0.695,
+      "width": 0.055,
+      "height": 0.075
     },
     {
       "id": "cheese_white",
       "action": "cheese",
       "arg": "white",
-      "x": 0.285,
-      "y": 0.84238,
-      "width": 0.04,
-      "height": 0.089615
+      "x": 0.259,
+      "y": 0.77,
+      "width": 0.056,
+      "height": 0.08
     },
     {
       "id": "topping_pepperoni",
       "action": "topping",
       "arg": "pepperoni",
-      "x": 0.315,
-      "y": 0.460023,
-      "width": 0.065,
-      "height": 0.083641
+      "x": 0.3,
+      "y": 0.458,
+      "width": 0.064,
+      "height": 0.078
     },
     {
       "id": "topping_mushroom",
       "action": "topping",
       "arg": "mushroom",
-      "x": 0.385,
-      "y": 0.460023,
-      "width": 0.065,
-      "height": 0.083641
+      "x": 0.368,
+      "y": 0.458,
+      "width": 0.064,
+      "height": 0.078
     },
     {
       "id": "topping_olive",
       "action": "topping",
       "arg": "olive",
-      "x": 0.455,
-      "y": 0.460023,
-      "width": 0.065,
-      "height": 0.083641
+      "x": 0.434,
+      "y": 0.458,
+      "width": 0.064,
+      "height": 0.078
     },
     {
       "id": "topping_bell_pepper",
       "action": "topping",
       "arg": "bell_pepper",
-      "x": 0.525,
-      "y": 0.460023,
-      "width": 0.065,
-      "height": 0.083641
+      "x": 0.5,
+      "y": 0.458,
+      "width": 0.064,
+      "height": 0.078
     },
     {
       "id": "topping_red_onion",
       "action": "topping",
       "arg": "red_onion",
-      "x": 0.595,
-      "y": 0.460023,
-      "width": 0.065,
-      "height": 0.083641
+      "x": 0.566,
+      "y": 0.458,
+      "width": 0.06,
+      "height": 0.078
     },
     {
       "id": "topping_jalapeno",
       "action": "topping",
       "arg": "jalapeno",
-      "x": 0.665,
-      "y": 0.460023,
-      "width": 0.065,
-      "height": 0.083641
+      "x": 0.628,
+      "y": 0.458,
+      "width": 0.062,
+      "height": 0.078
     },
     {
       "id": "topping_basil",
       "action": "topping",
       "arg": "basil",
-      "x": 0.315,
-      "y": 0.555613,
-      "width": 0.065,
-      "height": 0.083641
+      "x": 0.286,
+      "y": 0.54,
+      "width": 0.066,
+      "height": 0.08
     },
     {
       "id": "topping_ham",
       "action": "topping",
       "arg": "ham",
-      "x": 0.385,
-      "y": 0.555613,
-      "width": 0.065,
-      "height": 0.083641
+      "x": 0.357,
+      "y": 0.54,
+      "width": 0.066,
+      "height": 0.08
     },
     {
       "id": "topping_pineapple",
       "action": "topping",
       "arg": "pineapple",
-      "x": 0.455,
-      "y": 0.555613,
-      "width": 0.065,
-      "height": 0.083641
+      "x": 0.429,
+      "y": 0.54,
+      "width": 0.066,
+      "height": 0.08
     },
     {
       "id": "topping_chicken",
       "action": "topping",
       "arg": "chicken",
-      "x": 0.525,
-      "y": 0.555613,
-      "width": 0.065,
-      "height": 0.083641
+      "x": 0.5,
+      "y": 0.54,
+      "width": 0.066,
+      "height": 0.08
     },
     {
       "id": "topping_spinach",
       "action": "topping",
       "arg": "spinach",
-      "x": 0.595,
-      "y": 0.555613,
-      "width": 0.065,
-      "height": 0.083641
+      "x": 0.568,
+      "y": 0.54,
+      "width": 0.066,
+      "height": 0.08
     },
     {
       "id": "topping_fresh_mozzarella",
       "action": "topping",
       "arg": "fresh_mozzarella",
-      "x": 0.665,
-      "y": 0.555613,
-      "width": 0.065,
-      "height": 0.083641
+      "x": 0.637,
+      "y": 0.54,
+      "width": 0.066,
+      "height": 0.08
     },
     {
       "id": "board_1",
       "action": "board",
       "index": 0,
-      "x": 0.39,
-      "y": 0.746791,
-      "width": 0.09,
-      "height": 0.143384
+      "x": 0.331,
+      "y": 0.707,
+      "width": 0.098,
+      "height": 0.14
     },
     {
       "id": "board_2",
       "action": "board",
       "index": 1,
-      "x": 0.49,
-      "y": 0.746791,
-      "width": 0.09,
-      "height": 0.143384
+      "x": 0.435,
+      "y": 0.707,
+      "width": 0.098,
+      "height": 0.14
     },
     {
       "id": "board_3",
       "action": "board",
       "index": 2,
-      "x": 0.59,
-      "y": 0.746791,
-      "width": 0.09,
-      "height": 0.143384
+      "x": 0.537,
+      "y": 0.707,
+      "width": 0.098,
+      "height": 0.14
     },
     {
       "id": "plate_1",
       "action": "plate",
       "index": 0,
-      "x": 0.7,
-      "y": 0.716919,
-      "width": 0.075,
-      "height": 0.083641
+      "x": 0.674,
+      "y": 0.7,
+      "width": 0.09,
+      "height": 0.077
     },
     {
       "id": "plate_2",
       "action": "plate",
       "index": 1,
-      "x": 0.79,
-      "y": 0.716919,
-      "width": 0.075,
-      "height": 0.083641
+      "x": 0.771,
+      "y": 0.7,
+      "width": 0.09,
+      "height": 0.077
     },
     {
       "id": "plate_3",
       "action": "plate",
       "index": 2,
-      "x": 0.7,
-      "y": 0.824457,
-      "width": 0.075,
-      "height": 0.083641
+      "x": 0.691,
+      "y": 0.78,
+      "width": 0.09,
+      "height": 0.077
     },
     {
       "id": "plate_4",
       "action": "plate",
       "index": 3,
-      "x": 0.79,
-      "y": 0.824457,
-      "width": 0.075,
-      "height": 0.083641
+      "x": 0.798,
+      "y": 0.78,
+      "width": 0.09,
+      "height": 0.077
     },
     {
       "id": "brick_oven_slot_1",
       "action": "oven",
       "index": 0,
       "x": 0.735,
-      "y": 0.295,
-      "width": 0.065,
-      "height": 0.105
+      "y": 0.47,
+      "width": 0.064,
+      "height": 0.12
     },
     {
       "id": "brick_oven_slot_2",
       "action": "oven",
       "index": 1,
-      "x": 0.815,
-      "y": 0.295,
-      "width": 0.065,
-      "height": 0.105
+      "x": 0.8,
+      "y": 0.47,
+      "width": 0.064,
+      "height": 0.12
     },
     {
       "id": "small_oven_pizza",
       "action": "small_oven",
       "index": 0,
-      "x": 0.89,
-      "y": 0.472,
-      "width": 0.09,
-      "height": 0.155
+      "x": 0.903,
+      "y": 0.465,
+      "width": 0.085,
+      "height": 0.12
     }
   ],
   "events": {
