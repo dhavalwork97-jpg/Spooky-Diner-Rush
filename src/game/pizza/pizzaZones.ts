@@ -57,6 +57,9 @@ export function tapPizzaZone(s: PizzaKitchenState, z: PizzaZone): void {
     case 'oven':
       s.tapOven(z.index ?? 0);
       return;
+    case 'plate':
+      s.tapPlate(z.index ?? 0);
+      return;
     case 'side':
       s.startSide(z.arg!);
       return;
@@ -65,14 +68,9 @@ export function tapPizzaZone(s: PizzaKitchenState, z: PizzaZone): void {
       if (z.id.startsWith('tray_')) s.startFried(z.arg === 'wings' ? 'chicken_wings' : 'fries');
       else s.tapFryer(z.index ?? 0);
       return;
-    case 'small_oven': {
-      // One tap area for both trays: collect a ready one, else burnt one, else wobble the first cooking one.
-      const i = firstTray(s.smallOven);
-      if (i >= 0) s.tapSmallOven(i);
-      return;
-    }
-    case 'plate':
-      s.tapPlate(z.index ?? 0);
+    case 'small_oven':
+      // Empty small oven loads the first finished pizza; occupied oven taps collect it when ready.
+      s.tapSmallPizzaOven();
       return;
     case 'ice': {
       const ready = s.ice.findIndex((l) => l && l.phase !== 'cooking');
@@ -89,17 +87,3 @@ export function tapPizzaZone(s: PizzaKitchenState, z: PizzaZone): void {
   }
 }
 
-function firstTray(list: ReadonlyArray<{ phase: string } | null>): number {
-  let best = -1;
-  let bestRank = 9;
-  list.forEach((t, i) => {
-    if (!t) return;
-    // Ready/overcooking trays first (the player wants them out), then burnt, then cooking.
-    const r = t.phase === 'cooking' ? 2 : t.phase === 'burnt' ? 1 : 0;
-    if (r < bestRank) {
-      bestRank = r;
-      best = i;
-    }
-  });
-  return best;
-}

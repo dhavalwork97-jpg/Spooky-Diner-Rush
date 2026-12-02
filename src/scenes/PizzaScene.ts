@@ -1,5 +1,4 @@
 import { pizzaMasteryDue, pizzaMasteryGrid, pizzaMasteryTiers, pizzaPaidAfter } from '../game/pizza/pizzaExtras';
-import { withChoices } from '../game/choices';
 import { DailyGoalPlate } from '../views/DailyGoalPlate';
 import { DailyGoalSystem } from '../systems/DailyGoalSystem';
 import { defaultExtras, localDateKey } from '../game/extras';
@@ -12,15 +11,13 @@ import { hitTestPizza, tapPizzaZone } from '../game/pizza/pizzaZones';
 import { PIZZA_TUTORIAL_ID, nextPizzaHint, pizzaRecipeIntro, pizzaTutorialDue } from '../game/pizza/pizzaTutorial';
 import { lessonDone, lessonMode, lessonShown, seedPizzaLearned } from '../game/pizza/pizzaLearning';
 import { pizzaModsFor } from '../game/pizza/pizzaShop';
-import { clampPizzaStep, pizzaMilestones, pizzaStepXpNeeded } from '../game/pizza/pizzaMenu';
+import { clampPizzaStep } from '../game/pizza/pizzaMenu';
 import { recipeSteps } from '../game/pizza/pizzaRecipes';
 import { titleEarnedAt } from '../game/career';
 import type { RestaurantSelectData } from './RestaurantSelectScene';
 import type { BookRow, MasteryBookData, RecipeBookData } from './RecipeBookScene';
 import { startRestaurant, PIZZA_ID } from './restaurantRoute';
-import { SaveSystem, type SaveData } from '../systems/SaveSystem';
-import { AdBreakController, DebugSaveGuard, handleSceneBlur, isPortraitBlocked, shouldTickSimulation, type AdHost } from '../systems/SceneLifecycle';
-import { LocalAnalytics } from '../telemetry/LocalAnalytics';
+import { SaveSystem } from '../systems/SaveSystem';
 import { CrazyGames } from '../sdk/crazygames';
 import { iconFrame, loadPizzaArt, PizzaViews } from '../views/PizzaViews';
 import { PizzaTickets } from '../views/PizzaTickets';
@@ -36,8 +33,6 @@ import { TacoTutorialView } from '../views/TacoTutorialView';
 import { ParticlePool } from '../anim/ParticlePool';
 import { arcTo, flyCoins } from '../anim/fly';
 import { audio } from '../systems/AudioSystem';
-import { WindowVideo } from '../anim/windowVideo';
-import { PIZZA_WINDOW } from '../game/pizza/pizzaWindow';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from './BootScene';
 
 const FONT = 'Fredoka, "Baloo 2", system-ui, sans-serif';
@@ -47,19 +42,18 @@ const TAP_SLOP = 0.025;
 const PIZZA_INTRO_ID = 'pizza_intro_seen';
 
 /** A ready dish being dragged to a customer. `from` says where it comes from, so the model serves the right thing. */
-type DragFrom = { kind: 'board'; index: number } | { kind: 'small' | 'fryer'; index: number } | { kind: 'ice'; index: number } | { kind: 'plate'; index: number };
+type DragFrom = { kind: 'board'; index: number } | { kind: 'small' | 'fryer'; index: number } | { kind: 'ice'; index: number };
 type Drag = { from: DragFrom; img: Phaser.GameObjects.Image; home: { x: number; y: number }; tx: number; ty: number; sx: number; sy: number; moved: boolean; zone: PizzaZone };
 
 /**
  * The Pizza Place. The kitchen model (PizzaKitchenState) runs the game; this scene is only the picture and the input.
  * It uses the SAME HUD, menu buttons, music button, popups and tutorial pointer as the Spooky Diner and the Taco Truck, so switching restaurants
- * only changes the kitchen, never the interface. Every station answers a tap: dough, sauces, cheeses and toppings build a pizza on one of three boards,
- * tap the pizza to finish it and again to bake it, tap the oven to take it out, tap the pizza to serve it.
+ * only changes the kitchen, never the interface. Tap dough, ingredients and a prep board to build a pizza; tap a finished board to load one of the two brick-oven slots, or tap the small oven to use its single slot,
+ * tap the cooked pizza to move it to a serving plate, then tap the plate to serve.
  */
 export class PizzaScene extends Phaser.Scene {
   private state!: PizzaKitchenState;
   private bg!: BackgroundPlacement;
-  private windowVideo?: WindowVideo;
   private views!: PizzaViews;
   private customers!: PizzaCustomers;
   private tickets!: PizzaTickets;
@@ -88,10 +82,10 @@ export class PizzaScene extends Phaser.Scene {
   /** A ready dish being dragged to a customer. */
   private drag: Drag | null = null;
   private panelOpen = false;
-  private paused = false;
-  private sceneAlive = false;
-  private readonly ads = new AdBreakController();
-  private readonly debugSave = new DebugSaveGuard<SaveData>();
+  private adActive = false;
+  private adPending = false;
+  /** Set when ?debug flags changed the numbers: nothing is written to the save, and the original save is put back when the scene ends. */
+  private debugBackup: string | null = null;
 
   constructor() {
     super('Pizza');
@@ -101,7 +95,6 @@ export class PizzaScene extends Phaser.Scene {
     const a = defaultPizzaConfig.art;
     this.load.image('pizza_back', `${a.folder}/${a.back}.webp`);
     this.load.image('pizza_front', `${a.folder}/${a.front}.webp`);
-    this.load.image(PIZZA_WINDOW.stillKey, PIZZA_WINDOW.stillFile);
     loadPizzaArt(this);
     this.load.on('loaderror', (file: Phaser.Loader.File) => console.error(`Missing asset: ${file.key} (${file.url})`));
   }
@@ -114,30 +107,23 @@ export class PizzaScene extends Phaser.Scene {
       this.scene.start('Game', { restaurantId: 'burger_diner' });
       return;
     }
-    this.sceneAlive = true;
     this.drag = null;
     this.panelOpen = false;
-    this.paused = false;
     this.tutorialOn = false;
     this.lesson = null;
     this.lessonPauseUntil = 0;
-    this.ads.reset();
-    this.debugSave.reset();
-    if (debug) this.debugSave.capture(SaveSystem.data);
+    this.adActive = false;
+    this.adPending = false;
     const a = defaultPizzaConfig.art;
     this.bg = fitBackground(LOGICAL_WIDTH, LOGICAL_HEIGHT, a.width, a.height);
     const layer = (key: string, depth: number) => this.add.image(this.bg.x, this.bg.y, key).setOrigin(0, 0).setDisplaySize(this.bg.width, this.bg.height).setDepth(depth).setName(key);
     layer('pizza_back', 0);
-    // The night through the glass: a still of the scene, with the looping video over it (still only with reduced motion).
-    this.windowVideo = new WindowVideo(this, this.bg, SaveSystem.reduceMotion(), PIZZA_WINDOW);
     layer('pizza_front', 20);
 
     const save = SaveSystem.data;
     this.state = new PizzaKitchenState({ level: save.level, xp: save.xp, coins: save.coins, menuStep: save.pizzaStep, menuXp: save.pizzaXp, pizzaServed: save.pizzaServed });
-    LocalAnalytics.startSession(debug || q.has('test') || q.has('testMode'));
-    LocalAnalytics.track('restaurant_entered', 'pizza_place');
     // The Pizza Place uses its own upgrades only (the diner's and the truck's shop upgrades do not carry over).
-    this.state.mods = withChoices(pizzaModsFor(defaultPizzaConfig.upgrades, save.pizzaOwned), 'pizza', save.choices, this.state.level);
+    this.state.mods = pizzaModsFor(defaultPizzaConfig.upgrades, save.pizzaOwned);
     this.applyDebugFlags();
     this.dayKey = localDateKey();
     this.state.enableSpecial(this.dayKey, save.pizzaSpecialDay === this.dayKey);
@@ -158,7 +144,7 @@ export class PizzaScene extends Phaser.Scene {
     this.overlay = new Overlay(this, LOGICAL_WIDTH, LOGICAL_HEIGHT);
     this.storyCard = new StoryCard(this, LOGICAL_WIDTH, LOGICAL_HEIGHT);
     new MuteButton(this);
-    this.menuButtons = new MenuButtons(this, (k: MenuKind) => this.openPanel(k === 'shop' ? 'Shop' : k === 'book' ? 'RecipeBook' : 'RestaurantSelect'), this.state.menuStep > SaveSystem.data.pizzaBookSeenStep);
+    this.menuButtons = new MenuButtons(this, (k: MenuKind) => this.openPanel(k === 'shop' ? 'Shop' : k === 'book' ? 'RecipeBook' : 'RestaurantSelect'));
     this.tutorial = new TacoTutorialView(this, LOGICAL_WIDTH, LOGICAL_HEIGHT, () => (this.lesson ? this.endLesson(false) : this.finishTutorial('Tutorial skipped. The Recipe Book shows every recipe.')));
     if (debug && !q.has('nozones')) this.drawZones();
 
@@ -170,7 +156,6 @@ export class PizzaScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-B', this.openShop, this);
     this.input.keyboard?.on('keydown-R', this.openBook, this);
     this.input.keyboard?.on('keydown-T', this.openRestaurants, this);
-    this.game.events.on(Phaser.Core.Events.BLUR, this.onBlur, this);
     this.lastSave = performance.now();
     CrazyGames.gameplayStart();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
@@ -188,7 +173,7 @@ export class PizzaScene extends Phaser.Scene {
     if (save.seenStory.includes(PIZZA_INTRO_ID)) return begin();
     save.seenStory.push(PIZZA_INTRO_ID);
     this.saveNow();
-    this.storyCard.show({ id: PIZZA_INTRO_ID, title: 'Welcome to the Pizza Place!', text: "Tap the dough, add sauce and cheese, bake it in the oven, then drag it to the customer. Let's make your first pizza!" }, begin);
+    this.storyCard.show({ id: PIZZA_INTRO_ID, title: 'Welcome to the Pizza Place!', text: "Tap the dough, add sauce, cheese and toppings. Tap the finished board to bake in the brick oven (two slots), or tap the small oven to use its one slot. Tap a cooked pizza in either oven to move it onto a plate, then tap the plate to serve. Let's make your first pizza!" }, begin);
   }
 
   private finishTutorial(message: string, finished = false): void {
@@ -204,10 +189,8 @@ export class PizzaScene extends Phaser.Scene {
 
   override update(_time: number, delta: number): void {
     if (!this.state) return;
-    LocalAnalytics.tick(delta);
     const real = Math.min(delta, 100) / 1000;
-    const portrait = isPortraitBlocked(window.innerWidth, window.innerHeight);
-    if (shouldTickSimulation({ paused: this.paused, portrait, storyShowing: this.storyCard.isShowing, adActive: this.ads.active })) this.state.update(real * this.speed);
+    if (!this.storyCard.isShowing && !this.adActive) this.state.update(real * this.speed);
     for (const e of this.state.drainEvents()) this.handle(e);
     this.views.sync();
     this.customers.sync();
@@ -221,7 +204,7 @@ export class PizzaScene extends Phaser.Scene {
     this.updateLesson();
     const s = this.state;
     const cooking = s.ovens.filter((o) => o && o.phase !== 'burnt').length + s.fryer.filter((f) => f && f.phase !== 'burnt').length + s.smallOven.filter((o) => o && o.phase !== 'burnt').length;
-    audio.setSizzle(this.paused || portrait || this.panelOpen || s.closed ? 0 : Math.min(1, cooking / 2));
+    audio.setSizzle(this.panelOpen || s.closed ? 0 : Math.min(1, cooking / 2));
     if (performance.now() - this.lastSave > SAVE_EVERY_MS) this.saveNow();
   }
 
@@ -252,10 +235,22 @@ export class PizzaScene extends Phaser.Scene {
         audio.play('click');
         break;
       case 'ovenFull':
-        this.views.ovenFullShake();
+        if (e.station === 'small') this.views.smallPizzaOvenFullShake();
+        else this.views.ovenFullShake();
         break;
       case 'wobble':
         this.views.wobble(e.where, e.index);
+        break;
+      case 'plateReady': {
+        const z = defaultPizzaConfig.zones.find((q) => q.action === 'plate' && q.index === e.plate);
+        const at = z ? this.views.spot(z) : this.views.ovenSlotSpot(0);
+        if (at) this.fx.burst(at.x, at.y, 0xfff1b8, 8, 40, 450);
+        this.toast.show('Pizza ready! Tap the plate to serve.');
+        audio.play('pop');
+        break;
+      }
+      case 'platesFull':
+        this.toast.show('All four plates are full. Serve a plate first!');
         break;
       case 'collect': {
         const at = this.views.ovenSlotSpot(e.slot);
@@ -270,10 +265,6 @@ export class PizzaScene extends Phaser.Scene {
         if (e.type === 'burnt') this.toast.show('Burnt! Tap to throw it away');
         break;
       }
-      case 'plated':
-        audio.play('pop');
-        this.toast.show('On the plate. Tap it, or drag it to a customer');
-        break;
       case 'deliver': {
         const at = this.customers.centerOf(e.customer);
         if (at) this.fx.burst(at.x, at.y, 0xffffff, 6, 26, 320);
@@ -315,8 +306,8 @@ export class PizzaScene extends Phaser.Scene {
         this.customers.celebrate(e.customer);
         const at = this.customers.centerOf(e.customer);
         if (at) {
-          this.floatText(e.customer, `+${e.coins}`);
-          flyCoins(this, this.hud.coinIcon, at, Math.min(6, 2 + Math.floor(e.coins / 25)));
+          this.floatText(e.customer, `+${e.coins + e.tip}`);
+          flyCoins(this, this.hud.coinIcon, at, Math.min(6, 2 + Math.floor((e.coins + e.tip) / 25)));
         }
         this.saveNow();
         this.finishTutorial('You served your first order! The Recipe Book shows every recipe.', true);
@@ -364,14 +355,11 @@ export class PizzaScene extends Phaser.Scene {
         this.toast.show(`Streak bonus +${e.xp} XP`);
         break;
       case 'levelUp':
-        LocalAnalytics.track('level_reached', e.level);
         this.hud.badgePop();
         this.levelUpCard.show(e.level, e.coins, e.unlocks, titleEarnedAt(this.state.cfg, e.level)?.title);
         this.saveNow();
         break;
       case 'menuGrew': {
-        LocalAnalytics.track('menu_step_reached', `pizza:${this.state.menuStep}`);
-        if (this.state.menuStep > SaveSystem.data.pizzaBookSeenStep) this.menuButtons.setNewBadge(true);
         const msg = `New on the menu: ${e.added.join(', ')}`;
         if (this.levelUpCard.isShowing) this.time.delayedCall(2800, () => this.toast.show(msg));
         else this.toast.show(msg);
@@ -379,9 +367,7 @@ export class PizzaScene extends Phaser.Scene {
         break;
       }
       case 'closed':
-        LocalAnalytics.track('closed', 'pizza_place');
         this.endLesson(false, true);
-        this.cancelDrag();
         this.banner.hide();
         audio.setSizzle(0);
         CrazyGames.gameplayStop();
@@ -396,7 +382,6 @@ export class PizzaScene extends Phaser.Scene {
         );
         break;
       case 'reopened':
-        LocalAnalytics.track('reopened', 'pizza_place');
         this.overlay.hide();
         this.banner.hide();
         CrazyGames.gameplayStart();
@@ -411,62 +396,37 @@ export class PizzaScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- ads (same flow as the diner's and the truck's Closed screen; no new placement)
 
-  private isModalOpen(): boolean {
-    return this.storyCard.isShowing || this.levelUpCard.isShowing;
-  }
-
-  private adHost(): AdHost {
-    return {
-      sdk: CrazyGames,
-      pauseAudio: () => {
-        audio.setSizzle(0);
-        audio.pauseAll();
-      },
-      resumeAudio: () => audio.resumeAll(),
-      setPaused: (p) => {
-        this.paused = p;
-      },
-      isClosed: () => this.state.closed,
-      canResumeGameplay: () => !this.panelOpen && !this.overlay.visible && !this.isModalOpen(),
-      reopenFull: () => this.state.reopen(true),
-      setNoAdMessage: () => this.overlay.setSub('No ad available right now.\nYou can still reopen.'),
-      isAlive: () => this.sceneAlive,
-    };
-  }
-
   private breakAd(then?: () => void): void {
-    void this.ads.breakAd(this.adHost(), then);
+    if (this.adActive || this.adPending) return;
+    this.adPending = true;
+    void CrazyGames.midgameAd(() => this.adStarted()).then((shown) => {
+      this.adPending = false;
+      if (shown) this.adEnded();
+      then?.();
+    });
   }
 
   private reviveWithAd(): void {
-    void this.ads.reviveWithAd(this.adHost());
+    if (this.adActive || this.adPending || !this.state.closed) return;
+    this.adPending = true;
+    void CrazyGames.rewardedAd(() => this.adStarted()).then((finished) => {
+      this.adPending = false;
+      if (this.adActive) this.adEnded();
+      if (finished) this.state.reopen(true);
+      else this.overlay.setSub('No ad available right now.\nYou can still reopen.');
+    });
   }
 
-  private onBlur(): void {
-    handleSceneBlur({
-      adActive: this.ads.active,
-      adPending: this.ads.pending,
-      paused: this.paused,
-      panelOpen: this.panelOpen,
-      closed: this.state.closed,
-      overlayVisible: this.overlay.visible,
-      modalOpen: this.isModalOpen(),
-      isClosed: () => this.state.closed,
-      isModalOpen: () => this.isModalOpen(),
-      setPaused: (p) => {
-        this.paused = p;
-      },
-      cancelDrag: () => this.cancelDrag(),
-      pauseAudio: () => {
-        audio.setSizzle(0);
-        audio.pauseAll();
-      },
-      resumeAudio: () => audio.resumeAll(),
-      gameplayStop: () => CrazyGames.gameplayStop(),
-      gameplayStart: () => CrazyGames.gameplayStart(),
-      showPausedOverlay: (onResume) => this.overlay.show('Paused', '', 'Resume', onResume),
-      hideOverlay: () => this.overlay.hide(),
-    });
+  private adStarted(): void {
+    this.adActive = true;
+    audio.pauseAll();
+    CrazyGames.gameplayStop();
+  }
+
+  private adEnded(): void {
+    this.adActive = false;
+    audio.resumeAll();
+    if (!this.state.closed) CrazyGames.gameplayStart();
   }
 
   // ---------------------------------------------------------------- tutorial and lessons
@@ -519,7 +479,7 @@ export class PizzaScene extends Phaser.Scene {
   }
 
   private lessonBlocked(): boolean {
-    return this.paused || this.panelOpen || this.state.closed || this.overlay.visible || this.storyCard.isShowing || this.levelUpCard.isShowing || this.ads.active;
+    return this.panelOpen || this.state.closed || this.overlay.visible || this.storyCard.isShowing || this.levelUpCard.isShowing || this.adActive;
   }
 
   private updateLesson(): void {
@@ -577,9 +537,8 @@ export class PizzaScene extends Phaser.Scene {
   private onTap(p: Phaser.Input.Pointer, over: unknown[]): void {
     audio.unlock();
     audio.startMusic();
-    audio.startAmbience(PIZZA_WINDOW.ambience);
-    if (over.length > 0 || this.paused || this.ads.active || this.panelOpen || this.state.closed || this.overlay.visible || this.storyCard.isShowing) return;
-    if (isPortraitBlocked(window.innerWidth, window.innerHeight)) return; // the "rotate your device" screen is up
+    if (over.length > 0 || this.adActive || this.panelOpen || this.state.closed || this.overlay.visible || this.storyCard.isShowing) return;
+    if (window.innerWidth < 900 && window.innerHeight > window.innerWidth * 1.1) return; // the "rotate your device" screen is up
     const n = logicalToNorm(p.worldX, p.worldY, this.bg);
     const z = hitTestPizza(defaultPizzaConfig.zones, n.x, n.y, TAP_SLOP);
     if (!z) return;
@@ -594,11 +553,7 @@ export class PizzaScene extends Phaser.Scene {
   private carryable(z: PizzaZone): { from: DragFrom; frame: { atlas: string; frame: string } } | null {
     const s = this.state;
     const edible = (p: string) => p !== 'cooking' && p !== 'burnt';
-    if (z.action === 'board') {
-      const item = s.boards[z.index ?? 0]?.item;
-      const d = item?.status === 'baked' && item.dish ? s.dishDef(item.dish) : undefined;
-      return d ? { from: { kind: 'board', index: z.index ?? 0 }, frame: iconFrame(d) } : null;
-    }
+    if (z.action === 'board') return null; // prepared pizzas are never served directly from a board
     if (z.action === 'small_oven') {
       const i = s.smallOven.findIndex((t) => t && edible(t.phase));
       const d = i >= 0 ? s.dishDef(s.smallOven[i]!.dish) : undefined;
@@ -608,11 +563,6 @@ export class PizzaScene extends Phaser.Scene {
       const t = s.fryer[z.index ?? 0];
       const d = t && edible(t.phase) ? s.dishDef(t.dish) : undefined;
       return d ? { from: { kind: 'fryer', index: z.index ?? 0 }, frame: iconFrame(d) } : null;
-    }
-    if (z.action === 'plate') {
-      const p = s.plates[z.index ?? 0];
-      const d = p ? s.dishDef(p.dish) : undefined;
-      return d ? { from: { kind: 'plate', index: z.index ?? 0 }, frame: iconFrame(d) } : null;
     }
     if (z.action === 'ice') {
       const i = s.ice.findIndex((l) => l && l.phase === 'ready');
@@ -652,9 +602,8 @@ export class PizzaScene extends Phaser.Scene {
 
   private serveDragged(from: DragFrom, customerId: number): boolean {
     const s = this.state;
-    if (from.kind === 'board') return s.serveBoard(from.index, customerId);
+    if (from.kind === 'board') return false; // Pizza Place serving is plate-tap only
     if (from.kind === 'ice') return s.serveIce(from.index, customerId);
-    if (from.kind === 'plate') return s.servePlate(from.index, customerId);
     return s.serveTray(from.kind, from.index, customerId);
   }
 
@@ -708,20 +657,15 @@ export class PizzaScene extends Phaser.Scene {
   }
 
   private openPanel(key: 'Shop' | 'RecipeBook' | 'RestaurantSelect'): void {
-    if (this.paused || this.panelOpen || this.state.closed || this.overlay.visible || this.storyCard.isShowing || this.levelUpCard.isShowing) return;
+    if (this.panelOpen || this.state.closed || this.overlay.visible || this.storyCard.isShowing || this.levelUpCard.isShowing) return;
     this.cancelDrag();
     this.tutorial.hide();
     audio.setSizzle(0);
-    if (key === 'RecipeBook') {
-      LocalAnalytics.track('recipe_book_opened', 'pizza_place');
-      SaveSystem.data.pizzaBookSeenStep = this.state.menuStep;
-      this.menuButtons.setNewBadge(false);
-    }
     this.saveNow();
     this.panelOpen = true;
     const onClose = () => {
       this.panelOpen = false;
-      this.state.mods = withChoices(pizzaModsFor(defaultPizzaConfig.upgrades, SaveSystem.data.pizzaOwned), 'pizza', SaveSystem.data.choices, this.state.level); // a Shop purchase counts straight away
+      this.state.mods = pizzaModsFor(defaultPizzaConfig.upgrades, SaveSystem.data.pizzaOwned); // a Shop purchase counts straight away
       this.scene.resume();
     };
     const data: RestaurantSelectData & RecipeBookData & { pizza?: { menuStep: number } } = {
@@ -732,26 +676,16 @@ export class PizzaScene extends Phaser.Scene {
       onPick: (id: string) => (id === PIZZA_ID ? this.scene.restart() : startRestaurant(this, id)),
       rows: key === 'RecipeBook' ? this.recipeRows() : undefined,
       mastery: key === 'RecipeBook' ? this.masteryData() : undefined,
-      tips: key === 'RecipeBook' ? `Tap the dough, then a sauce, a cheese and toppings. Tap the pizza to finish it, again to bake it. Take it out when the ring turns green, then drag it to the customer.\n${this.nextMenuHint()}` : undefined,
+      tips: key === 'RecipeBook' ? 'Tap the dough, add sauce, cheese and toppings. Tap the finished board to bake in the brick oven (two slots), or tap the small oven to use its one slot. When cooked, tap the pizza in either oven to place it on one of four plates, then tap the plate to serve.' : undefined,
     };
     this.scene.launch(key, data);
     this.scene.bringToTop(key);
     this.scene.pause();
   }
 
-  /** A short, current target for the Pizza Place's separate menu progression. */
-  private nextMenuHint(): string {
-    const nextStep = this.state.menuStep + 1;
-    if (nextStep > 10) return 'Every Pizza Place recipe is now on the menu.';
-    const next = this.state.pizza.dishes.find((d) => d.unlockStep === nextStep);
-    const remaining = Math.max(0, pizzaStepXpNeeded(this.state.cfg, this.state.menuStep) - this.state.menuXp);
-    return `${next ? `Next up: ${next.name}. ` : 'More recipes are coming. '}${remaining} XP to the next menu update.`;
-  }
-
   /** The Pizza Place's real recipes for the Recipe Book: available, still locked (with the menu step that unlocks them) and the learning state. */
   private recipeRows(): BookRow[] {
     const p = this.state.pizza;
-    const when = pizzaMilestones(this.state.cfg, p);
     return p.dishes.map((d) => {
       const locked = d.unlockStep > this.state.menuStep;
       const f = iconFrame(d);
@@ -761,7 +695,7 @@ export class PizzaScene extends Phaser.Scene {
       return {
         name: d.name,
         icon: { key: f.atlas, frame: f.frame as unknown as number },
-        stats: locked ? `Unlocks at Pizza menu step ${d.unlockStep} (about Lv ${when[d.unlockStep - 1].lv})` : `${d.price} coins   +${d.xp} XP${learning}${today}`,
+        stats: locked ? `Unlocks at Pizza Level ${d.unlockStep}` : `${d.price} coins   +${d.xp} XP${learning}${today}`,
         steps,
         locked,
       };
@@ -822,7 +756,7 @@ export class PizzaScene extends Phaser.Scene {
   }
 
   private saveNow(): void {
-    if (!this.debugSave.canSave()) return; // a ?debug session with changed numbers never writes
+    if (this.debugBackup !== null) return; // a ?debug session with changed numbers never writes
     SaveSystem.data.level = this.state.level;
     SaveSystem.data.xp = this.state.xp;
     SaveSystem.data.coins = this.state.coins;
@@ -835,9 +769,11 @@ export class PizzaScene extends Phaser.Scene {
   }
 
   private cleanup(): void {
-    this.sceneAlive = false;
-    this.ads.reset();
-    if (!this.debugSave.restore(SaveSystem.data) && this.state) this.saveNow();
+    if (this.debugBackup !== null) {
+      // Put the real save back exactly as it was before the debug flags changed anything in memory.
+      Object.assign(SaveSystem.data, JSON.parse(this.debugBackup));
+      this.debugBackup = null;
+    } else if (this.state) this.saveNow();
     this.cancelDrag();
     this.input.off('pointerdown', this.onTap, this);
     this.input.off('pointermove', this.onMove, this);
@@ -845,7 +781,6 @@ export class PizzaScene extends Phaser.Scene {
     this.input.keyboard?.off('keydown-B', this.openShop, this);
     this.input.keyboard?.off('keydown-R', this.openBook, this);
     this.input.keyboard?.off('keydown-T', this.openRestaurants, this);
-    this.game.events.off(Phaser.Core.Events.BLUR, this.onBlur, this);
     this.tutorial?.destroy();
     this.storyCard?.destroy();
     this.views?.destroy();
@@ -856,9 +791,6 @@ export class PizzaScene extends Phaser.Scene {
     this.fx?.destroy();
     audio.setSizzle(0);
     audio.stopMusic();
-    audio.stopAmbience();
-    this.windowVideo?.destroy();
-    this.windowVideo = undefined;
     CrazyGames.gameplayStop();
   }
 
@@ -874,7 +806,7 @@ export class PizzaScene extends Phaser.Scene {
     const step = num('step');
     const coins = num('coins');
     const level = num('level');
-    if (step !== null || coins !== null || level !== null) this.debugSave.capture(SaveSystem.data);
+    if (step !== null || coins !== null || level !== null) this.debugBackup = JSON.stringify(SaveSystem.data);
     if (step !== null) {
       this.state.menuStep = clampPizzaStep(step);
       this.state.menuXp = 0;

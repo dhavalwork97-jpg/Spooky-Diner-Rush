@@ -2,7 +2,7 @@ import pizzaJson from '../../../data/pizza.json';
 import type { TacoLearning, TacoRamp, TacoUpgradeTier, TacoVariety, TimedDef } from '../taco/tacoConfig';
 
 // Types, defaults and pure helpers for the Pizza Place kitchen. No Phaser. Same shape as the Taco Truck's config (data/taco.json), with its own stations:
-// three preparation boards, a two-slot brick oven, a two-tray small oven, a two-basket fryer and the ice cream machine.
+// three preparation boards, one small pizza oven and four serving plates.
 
 export type DishKind = 'pizza' | 'side' | 'fried' | 'dessert';
 export type PizzaModKey = 'ovenSpeed' | 'fryerSpeed' | 'burnWindow' | 'calm' | 'patience' | 'pourSpeed' | 'tips';
@@ -13,6 +13,7 @@ export interface PizzaSettings {
   smallOvenSlots: number;
   fryerBaskets: number;
   iceLanes: number;
+  plateSlots: number;
   seats: number;
   maxOrderSize: number;
   arrivalGapMult: number;
@@ -46,7 +47,7 @@ export interface IngredientDef {
   name: string;
   unlockStep: number;
 }
-export type ZoneAction = 'dough' | 'sauce' | 'cheese' | 'topping' | 'board' | 'oven' | 'small_oven' | 'plate' | 'side' | 'fryer' | 'ice' | 'trash';
+export type ZoneAction = 'dough' | 'sauce' | 'cheese' | 'topping' | 'board' | 'oven' | 'plate' | 'small_oven' | 'side' | 'fryer' | 'ice' | 'trash';
 /** A tap area on the kitchen art, as a 0-1 rectangle of the background image. */
 export interface PizzaZone {
   id: string;

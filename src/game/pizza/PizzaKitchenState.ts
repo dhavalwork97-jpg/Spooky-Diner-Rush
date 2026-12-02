@@ -18,14 +18,13 @@ import { defaultPizzaConfig, unlockedDishes, unlockedIngredients, type DishDef, 
 
 /**
  * Gameplay state of the Pizza Place. No Phaser, no animation: views read it and play effects from its events.
- * Same pattern as `TacoKitchenState` (shared Lv, XP, coins, customer, combo, wave and event rules from `GameConfig`), with its own stations:
+ * Uses shared player Lv, XP, coins, customer and reward rules, with Pizza-local recipe progression:
  *
- * - Three preparation boards. A board is reserved from the first dough until its pizza is served or thrown away (it keeps its id the whole time).
- * - Build: dough, one sauce, one cheese, then toppings in any order. Tap the pizza to finish it (it must match one unlocked recipe exactly).
- * - Brick oven, two slots: a finished pizza goes in the first free slot. When it is ready, only the player takes it out; it goes back to the board it came from.
- *   An overcooking pizza keeps its place and burns if left. A burnt pizza is thrown away with a small coin penalty.
- * - Small oven (two trays): garlic bread, cheesy breadsticks, cinnamon twists. Fryer (two baskets, own timelines): fries in basket 0, wings in basket 1.
- *   Ice cream machine (three lanes). Sides, fried food and ice cream are served by tapping them when ready: they go to the oldest waiting customer who wants them.
+ * - Three preparation boards: dough, sauce, cheese and toppings; tap a completed board to send it to the oven.
+ * - The large brick oven holds two pizzas; the separate small pizza oven holds one.
+ * - Tap a finished board to load the brick oven, or tap the small oven to load its single slot.
+ * - Tap a cooked pizza in either oven to transfer it to one of four serving plates.
+ * - Tap a plate to serve its cooked pizza to the oldest matching customer. A full plate area leaves the oven pizza safely waiting.
  */
 
 export type BoardStatus = 'building' | 'built' | 'baking' | 'baked';
@@ -41,6 +40,8 @@ export interface PizzaItem {
   bakedPhase: CookPhase | null;
   /** Oven slot while status is 'baking'. */
   oven: number | null;
+  /** Which pizza oven this item occupies while baking. */
+  ovenKind?: 'brick' | 'small';
   /** Taken out in the first half of its READY phase: earns a small extra tip when served. */
   perfect?: boolean;
 }
@@ -53,13 +54,6 @@ export interface PizzaOvenSlot {
   phase: CookPhase;
   /** The board this pizza came from and returns to. */
   board: number;
-}
-/** How many small plates stand beside the ice cream machine. */
-export const PLATE_COUNT = 3;
-/** A ready side waiting on a plate (it does not burn there). */
-export interface PlatedDish {
-  dish: string;
-  perfect: boolean;
 }
 export interface TrayItem {
   t: number;
@@ -95,10 +89,12 @@ export type PizzaEvent =
   | { type: 'boardStart'; board: number }
   | { type: 'ingredient'; board: number; step: string }
   | { type: 'pizzaBuilt'; board: number; dish: string }
-  | { type: 'ovenStart'; slot: number; board: number; dish: string }
+  | { type: 'ovenStart'; slot: number; board: number; dish: string; station?: 'brick' | 'small' }
   | { type: 'ovenPhase'; slot: number; phase: CookPhase }
-  | { type: 'ovenFull' }
+  | { type: 'ovenFull'; station?: 'brick' | 'small' }
   | { type: 'collect'; slot: number; board: number; phase: CookPhase }
+  | { type: 'plateReady'; plate: number; dish: string; phase: CookPhase }
+  | { type: 'platesFull' }
   | { type: 'trayStart'; where: 'small' | 'fryer'; index: number; dish: string }
   | { type: 'trayPhase'; where: 'small' | 'fryer'; index: number; phase: CookPhase }
   | { type: 'iceStart'; lane: number }
@@ -108,7 +104,6 @@ export type PizzaEvent =
   | { type: 'burnt'; where: 'oven' | 'small' | 'fryer'; index: number }
   | { type: 'arrive'; customer: number }
   | { type: 'deliver'; customer: number; dish: string; itemIndex: number; from: 'board' | 'small' | 'fryer' | 'ice' | 'plate'; index: number }
-  | { type: 'plated'; plate: number; dish: string; index: number }
   | { type: 'wrongDrop'; customer: number | null; penalty?: boolean }
   | { type: 'comboChanged'; combo: number; max: number; broken: boolean }
   | { type: 'eventStart'; id: string; name: string; duration: number }
@@ -154,11 +149,13 @@ export class PizzaKitchenState {
   reputation: number;
   closed = false;
   boards: PizzaBoard[];
-  /** The brick oven slots. */
+  /** Two functional brick-oven slots. */
   ovens: (PizzaOvenSlot | null)[];
+  /** One functional small pizza oven. */
+  smallPizzaOven: PizzaOvenSlot | null = null;
+  /** Four ready pizzas waiting to be tapped and served. */
+  plates: (PizzaItem | null)[];
   smallOven: (TrayItem | null)[];
-  /** The three small plates beside the ice cream machine: a ready side from the small oven waits here, safe from burning, until it is served. */
-  plates: (PlatedDish | null)[] = Array.from({ length: PLATE_COUNT }, () => null);
   fryer: (TrayItem | null)[];
   ice: (IceLane | null)[];
   customers: PizzaCustomer[] = [];
@@ -200,6 +197,7 @@ export class PizzaKitchenState {
     const s = pizza.settings;
     this.boards = Array.from({ length: s.boards }, (_, i): PizzaBoard => ({ index: i, item: null }));
     this.ovens = Array.from({ length: s.ovenSlots }, () => null);
+    this.plates = Array.from({ length: s.plateSlots }, () => null);
     this.smallOven = Array.from({ length: s.smallOvenSlots }, () => null);
     this.fryer = Array.from({ length: s.fryerBaskets }, () => null);
     this.ice = Array.from({ length: s.iceLanes }, () => null);
@@ -321,6 +319,8 @@ export class PizzaKitchenState {
     const T = this.pizza.timed;
     this.ovens.forEach((o, i) => {
       if (!o) return;
+      // When the plate queue is full, hold a ready pizza safely until a plate is freed.
+      if (o.phase === 'ready' && this.plates.every((plate) => plate !== null)) return;
       o.t = advanceCook(o.t, dt, this.mods.ovenSpeed * eventRate, T.pizza.readyAfter, eventRate);
       const phase = cookPhase(o.t, T.pizza.readyAfter, this.burnWindow(T.pizza.burnWindow));
       if (phase !== o.phase) {
@@ -329,6 +329,16 @@ export class PizzaKitchenState {
         if (phase === 'burnt') this.onBurnt('oven', i);
       }
     });
+    const smallPizza = this.smallPizzaOven;
+    if (smallPizza && !(smallPizza.phase === 'ready' && this.plates.every((plate) => plate !== null))) {
+      smallPizza.t = advanceCook(smallPizza.t, dt, this.mods.ovenSpeed * eventRate, T.pizza.readyAfter, eventRate);
+      const phase = cookPhase(smallPizza.t, T.pizza.readyAfter, this.burnWindow(T.pizza.burnWindow));
+      if (phase !== smallPizza.phase) {
+        smallPizza.phase = phase;
+        this.emit({ type: 'ovenPhase', slot: 0, phase });
+        if (phase === 'burnt') this.onBurnt('small', 0);
+      }
+    }
     this.smallOven.forEach((s, i) => {
       if (!s) return;
       s.t = advanceCook(s.t, dt, this.mods.ovenSpeed * eventRate, T.side.readyAfter, eventRate);
@@ -606,7 +616,7 @@ export class PizzaKitchenState {
 
   // ----- boards: dough, ingredients, finishing -----
 
-  /** Tap the dough tray: dough goes on the given board (or the first empty one). */
+  /** Tap the dough tray: dough goes on the given prep board (or the first empty one). */
   startPizza(board?: number): number | null {
     if (this.closed) return null;
     const b = board !== undefined ? this.boards[board] : this.boards.find((x) => !x.item);
@@ -676,7 +686,7 @@ export class PizzaKitchenState {
     return true;
   }
 
-  /** Put a finished pizza into the brick oven (the first free slot, or the named one). "Oven full" when there is none. */
+  /** Put a finished pizza into either of the two brick-oven slots. */
   sendToOven(board: number, slot?: number): boolean {
     if (this.closed) return false;
     const item = this.boards[board]?.item;
@@ -690,52 +700,129 @@ export class PizzaKitchenState {
     this.ovens[s] = { t: 0, phase: 'cooking', board };
     item.status = 'baking';
     item.oven = s;
-    this.emit({ type: 'ovenStart', slot: s, board, dish: item.dish });
+    item.ovenKind = 'brick';
+    this.emit({ type: 'ovenStart', slot: s, board, dish: item.dish, station: 'brick' });
     return true;
   }
 
-  /**
-   * Tap a board. Building: finish it. Built: into the oven. Baking: only a wobble. Baked: serve it to the oldest customer who ordered it.
-   */
+  /** Tap a preparation board to finish or load the appropriate oven; serving happens only from plates. */
   tapBoard(board: number): boolean {
     const item = this.boards[board]?.item;
     if (!item) return false;
     if (item.status === 'building') return this.finishPizza(board);
     if (item.status === 'built') return this.sendToOven(board);
     if (item.status === 'baking') {
-      this.emit({ type: 'wobble', where: 'oven', index: item.oven ?? 0 });
+      this.emit({ type: 'wobble', where: item.ovenKind === 'small' ? 'small' : 'oven', index: item.oven ?? 0 });
       return false;
     }
-    return this.serveBoard(board);
+    // Baked pizzas leave the board for the serving-plate queue; boards never serve directly.
+    return false;
   }
 
-  // ----- brick oven -----
+  /** Load the one-slot small pizza oven. */
+  sendToSmallPizzaOven(board: number): boolean {
+    if (this.closed) return false;
+    const item = this.boards[board]?.item;
+    if (!item || item.status !== 'built' || !item.dish) return false;
+    if (this.smallPizzaOven) {
+      this.emit({ type: 'ovenFull', station: 'small' });
+      this.invalid('Small oven full');
+      return false;
+    }
+    this.smallPizzaOven = { t: 0, phase: 'cooking', board };
+    item.status = 'baking';
+    item.oven = 0;
+    item.ovenKind = 'small';
+    this.emit({ type: 'ovenStart', slot: 0, board, dish: item.dish, station: 'small' });
+    return true;
+  }
 
-  /** Tap an oven slot. Cooking: only a wobble. Ready or overcooking: the player takes the pizza out and it goes back to its board. Burnt: thrown away. */
+  // ----- serving plates -----
+
+  /** Tap either brick-oven slot to move a cooked pizza to a plate. */
   tapOven(slot: number): boolean {
     if (this.closed) return false;
     const o = this.ovens[slot];
     if (!o) return false;
+    return this.collectPizzaFromOven(o, 'brick', slot);
+  }
+
+  /** Tap the small pizza oven to move its cooked pizza to an empty plate. */
+  tapSmallPizzaOven(): boolean {
+    if (this.closed) return false;
+    if (!this.smallPizzaOven) {
+      const board = this.boards.findIndex((b) => b.item?.status === 'built');
+      if (board < 0) return false;
+      return this.sendToSmallPizzaOven(board);
+    }
+    return this.collectPizzaFromOven(this.smallPizzaOven, 'small', 0);
+  }
+
+  private collectPizzaFromOven(o: PizzaOvenSlot, station: 'brick' | 'small', slot: number): boolean {
     const item = this.boards[o.board]?.item;
+    const clear = () => {
+      if (station === 'brick') this.ovens[slot] = null;
+      else this.smallPizzaOven = null;
+    };
+    const eventWhere = station === 'brick' ? 'oven' : 'small';
     if (o.phase === 'cooking') {
-      this.emit({ type: 'wobble', where: 'oven', index: slot });
+      this.emit({ type: 'wobble', where: eventWhere, index: slot });
       return false;
     }
-    this.ovens[slot] = null;
     if (o.phase === 'burnt') {
+      clear();
       if (item) this.boards[o.board].item = null;
       this.discardPenalty();
-      this.emit({ type: 'discard', where: 'oven', index: slot, penalty: true });
+      this.emit({ type: 'discard', where: eventWhere, index: slot, penalty: true });
       return true;
     }
-    if (item) {
-      item.status = 'baked';
-      item.oven = null;
-      item.bakedPhase = o.phase;
-      item.perfect = this.perfectNow(o.t, this.pizza.timed.pizza);
+    const plate = this.firstFree(this.plates);
+    if (plate < 0) {
+      this.emit({ type: 'platesFull' });
+      this.invalid('All four plates are full');
+      return false;
     }
-    this.emit({ type: 'collect', slot, board: o.board, phase: o.phase });
-    if (item?.perfect) this.emit({ type: 'perfectBake', where: 'oven', index: slot });
+    if (!item?.dish) {
+      clear();
+      return false;
+    }
+    item.status = 'baked';
+    item.oven = null;
+    item.ovenKind = undefined;
+    item.bakedPhase = o.phase;
+    item.perfect = this.perfectNow(o.t, this.pizza.timed.pizza);
+    this.plates[plate] = item;
+    this.boards[o.board].item = null;
+    clear();
+    this.emit({ type: 'plateReady', plate, dish: item.dish, phase: o.phase });
+    if (item.perfect) this.emit({ type: 'perfectBake', where: eventWhere, index: slot });
+    return true;
+  }
+
+  /** Tap a plate to serve its cooked pizza directly to the oldest customer who ordered it. */
+  tapPlate(index: number): boolean {
+    if (this.closed) return false;
+    const item = this.plates[index];
+    if (!item?.dish || item.status !== 'baked') return false;
+    const ticket = this.tickets.find((t) => t.mood === 'waiting' && t.items.some((k, i) => k === item.dish && !t.delivered[i]));
+    const customer = this.oldestNeeding(item.dish);
+    if (ticket && !customer) {
+      const need = ticket.items.findIndex((k, i) => k === item.dish && !ticket.delivered[i]);
+      if (need < 0) return false;
+      this.plates[index] = null;
+      ticket.delivered[need] = true;
+      if (item.perfect) ticket.perfectTips = (ticket.perfectTips ?? 0) + perfectTip(this.itemDef(item.dish).price, this.pizza.perfectBake.tipFraction, this.mods.tips);
+      this.emit({ type: 'ticketDeliver', ticket: ticket.id, dish: item.dish, itemIndex: need, index });
+      if (!isCustomId(item.dish)) this.countServe(item.dish);
+      if (ticket.delivered.every(Boolean)) this.completeTicket(ticket);
+      return true;
+    }
+    if (!customer) {
+      this.invalid('Nobody ordered that pizza');
+      return false;
+    }
+    this.plates[index] = null;
+    this.deliverTo(customer, item.dish, 'plate', index, !!item.perfect);
     return true;
   }
 
@@ -820,41 +907,10 @@ export class PizzaKitchenState {
       return true;
     }
     const c = this.receiver(t.dish, customerId);
-    // Nobody ordered it (a plain tap): a side from the small oven goes onto a free plate instead of burning in the oven.
-    if (!c) return where === 'small' && customerId === undefined ? this.plateTray(index) : false;
+    if (!c) return false;
     list[index] = null;
     const def = where === 'small' ? this.pizza.timed.side : this.dishDef(t.dish)?.basket === 1 ? this.pizza.timed.wings : this.pizza.timed.fries;
     this.deliverTo(c, t.dish, where, index, this.perfectNow(t.t, def));
-    return true;
-  }
-
-  /** Move a ready tray from the small oven onto the first free plate. */
-  private plateTray(index: number): boolean {
-    const t = this.smallOven[index];
-    if (!t || t.phase === 'cooking' || t.phase === 'burnt') return false;
-    const free = this.plates.findIndex((p) => !p);
-    if (free < 0) {
-      this.invalid('The plates are full');
-      return false;
-    }
-    this.plates[free] = { dish: t.dish, perfect: this.perfectNow(t.t, this.pizza.timed.side) };
-    this.smallOven[index] = null;
-    this.emit({ type: 'plated', plate: free, dish: t.dish, index });
-    return true;
-  }
-
-  tapPlate(plate: number): boolean {
-    return this.servePlate(plate);
-  }
-  /** Serve a plated side: to the oldest customer who ordered it, or to the one it was dragged to. */
-  servePlate(plate: number, customerId?: number): boolean {
-    if (this.closed) return false;
-    const p = this.plates[plate];
-    if (!p) return false;
-    const c = this.receiver(p.dish, customerId);
-    if (!c) return false;
-    this.plates[plate] = null;
-    this.deliverTo(c, p.dish, 'plate', plate, p.perfect);
     return true;
   }
 
@@ -936,31 +992,10 @@ export class PizzaKitchenState {
     return this.customers.find((c) => c.mood === 'waiting' && c.items.some((k, i) => k === dishId && !c.delivered[i]));
   }
 
-  /** Serve a baked pizza from its board to a customer (the oldest one who ordered it when none is named). */
-  serveBoard(board: number, customerId?: number): boolean {
-    if (this.closed) return false;
-    const item = this.boards[board]?.item;
-    if (!item || item.status !== 'baked' || !item.dish) {
-      this.emit({ type: 'wrongDrop', customer: customerId ?? null });
-      return false;
-    }
-    const ticket = this.tickets.find((x) => x.mood === 'waiting' && (customerId !== undefined ? x.id === customerId : x.items.some((k, i) => k === item.dish && !x.delivered[i])));
-    if (ticket && (customerId !== undefined || !this.oldestNeeding(item.dish))) return this.serveTicket(board, ticket.id);
-    const c = customerId !== undefined ? this.customers.find((x) => x.id === customerId) : this.oldestNeeding(item.dish);
-    if (!c || c.mood !== 'waiting') {
-      if (customerId === undefined) this.invalid('Nobody ordered that');
-      this.emit({ type: 'wrongDrop', customer: c?.id ?? null });
-      return false;
-    }
-    const need = c.items.findIndex((k, i) => k === item.dish && !c.delivered[i]);
-    if (need < 0) {
-      c.patience = Math.max(0, c.patience - c.patienceMax * this.cfg.combo.wrongItemPatiencePenalty);
-      this.emit({ type: 'wrongDrop', customer: c.id, penalty: true });
-      return false;
-    }
-    this.boards[board].item = null;
-    this.deliverTo(c, item.dish, 'board', board, !!item.perfect);
-    return true;
+  /** Deprecated compatibility API: Pizza Place now serves only from the four plate zones. */
+  serveBoard(_board: number, _customerId?: number): boolean {
+    if (!this.closed) this.invalid('Tap a serving plate to serve the pizza');
+    return false;
   }
 
   /** Serve a baked pizza from its board to a takeout ticket. A wrong pizza costs nothing: tickets are a bonus, never a penalty. */
@@ -1072,7 +1107,7 @@ export class PizzaKitchenState {
     c.delivered[need] = true;
     if (perfect) {
       c.perfectTips = (c.perfectTips ?? 0) + perfectTip(this.itemDef(dish).price, this.pizza.perfectBake.tipFraction, this.mods.tips);
-      if (from !== 'board' && from !== 'plate') this.emit({ type: 'perfectBake', where: from === 'small' ? 'small' : 'fryer', index });
+      if (from === 'small' || from === 'fryer') this.emit({ type: 'perfectBake', where: from, index });
     }
     this.emit({ type: 'deliver', customer: c.id, dish, itemIndex: need, from, index });
     if (!isCustomId(dish)) this.countServe(dish); // custom pizzas are not recipes: nothing to learn or save
@@ -1223,15 +1258,13 @@ export class PizzaKitchenState {
     this.reputation = full ? 100 : this.cfg.xp.reputation.reopenTo;
     this.boards.forEach((b) => (b.item = null));
     this.ovens = this.ovens.map(() => null);
-    this.smallOven = this.smallOven.map(() => null);
+    this.smallPizzaOven = null;
     this.plates = this.plates.map(() => null);
+    this.smallOven = this.smallOven.map(() => null);
     this.fryer = this.fryer.map(() => null);
     this.ice = this.ice.map(() => null);
     this.customers = [];
     this.tickets = [];
-    this.rushCoins = 0;
-    this.rushServed = 0;
-    this.rushTotal = 0;
     this.history = emptyHistory();
     this.nextArrival = 1;
     this.combo = 0;
