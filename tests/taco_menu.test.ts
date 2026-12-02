@@ -34,6 +34,7 @@ describe('menu step helpers', () => {
     expect(at(2)).toEqual(['chicken_soft_taco']);
     expect(at(6)).toEqual(['veggies_burrito']);
     expect(at(10).sort()).toEqual(['fish_nachos', 'shrimp_nachos']);
+    expect(Array.from({ length: MAX_MENU_STEP }, (_, i) => at(i + 1).length).every((count) => count > 0)).toBe(true);
     expect(defaultTacoConfig.drinks.map((d) => [d.id, d.unlockStep])).toEqual([['horchata', 1], ['agua_de_jamaica', 2]]);
   });
 });
@@ -66,6 +67,10 @@ describe('menu growth', () => {
     const late = new TacoKitchenState({ level: 40, xp: 0, coins: 0, menuStep: 1 });
     expect(late.dishes).toHaveLength(1);
     expect(late.levelInfo.maxCustomers).toBe(1);
+    expect(late.levelInfo.orderSize).toEqual([1, 1]);
+    const levelThree = new TacoKitchenState({ level: 40, xp: 0, coins: 0, menuStep: 3 });
+    expect(levelThree.levelInfo.maxCustomers).toBe(2);
+    expect(levelThree.levelInfo.orderSize).toEqual([1, 2]);
   });
 });
 
