@@ -206,11 +206,12 @@ export class TacoKitchenState {
   get menuXpNeeded(): number {
     return this.menuStep >= MAX_MENU_STEP ? 0 : stepXpNeeded(this.cfg, this.menuStep);
   }
-  /** Customer table for the current menu step: the diner's tuned curve at 14 + step, with this truck's own seats, order size and patience bonus. */
+  /** Customer table for Taco's own level (1-10), with Taco-specific seats, order size and patience modifiers. */
   get levelInfo() {
     const base = levelDef(this.cfg, levelForStep(this.menuStep));
     const ramp = rampFor(this.taco, this.menuStep);
-    return { ...base, maxCustomers: Math.min(base.maxCustomers, ramp.seats), orderSize: ramp.orderSize };
+    const orderSize: [number, number] = [Math.max(base.orderSize[0], ramp.orderSize[0]), Math.min(base.orderSize[1], ramp.orderSize[1])];
+    return { ...base, maxCustomers: Math.min(base.maxCustomers, ramp.seats), orderSize };
   }
   drainEvents(): TacoEvent[] {
     const e = this.events;

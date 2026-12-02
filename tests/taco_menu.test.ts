@@ -12,11 +12,12 @@ describe('menu step helpers', () => {
     expect([clampStep(0), clampStep(1), clampStep(10), clampStep(99), clampStep(NaN)]).toEqual([1, 1, 10, 10, 1]);
     expect([stepFromLevel(1), stepFromLevel(15), stepFromLevel(20), stepFromLevel(30)]).toEqual([1, 1, 6, 10]);
   });
-  it('a step costs the global curve at 14 + step, made smaller for the first steps only', () => {
-    expect(levelForStep(1)).toBe(15);
-    expect(stepXpNeeded(defaultConfig, 1)).toBe(Math.round(xpForLevel(defaultConfig, 15) * 0.3));
-    expect(stepXpNeeded(defaultConfig, 5)).toBe(xpForLevel(defaultConfig, 19));
-    expect(stepXpNeeded(defaultConfig, 9)).toBe(xpForLevel(defaultConfig, 23));
+  it('Taco levels start at local Lv 1 and use the early-game XP curve', () => {
+    expect(levelForStep(1)).toBe(1);
+    expect(levelForStep(10)).toBe(10);
+    expect(stepXpNeeded(defaultConfig, 1)).toBe(Math.round(xpForLevel(defaultConfig, 1) * 0.3));
+    expect(stepXpNeeded(defaultConfig, 5)).toBe(xpForLevel(defaultConfig, 5));
+    expect(stepXpNeeded(defaultConfig, 9)).toBe(xpForLevel(defaultConfig, 9));
   });
   it('every step has a ramp, getting busier and never shrinking', () => {
     let seats = 0;
@@ -33,6 +34,7 @@ describe('menu step helpers', () => {
     expect(at(2)).toEqual(['chicken_soft_taco']);
     expect(at(6)).toEqual(['veggies_burrito']);
     expect(at(10).sort()).toEqual(['fish_nachos', 'shrimp_nachos']);
+    expect(Array.from({ length: MAX_MENU_STEP }, (_, i) => at(i + 1).length).every((count) => count > 0)).toBe(true);
     expect(defaultTacoConfig.drinks.map((d) => [d.id, d.unlockStep])).toEqual([['horchata', 1], ['agua_de_jamaica', 2]]);
   });
 });
@@ -64,7 +66,11 @@ describe('menu growth', () => {
   it('a late buyer at Lv 40 gets the first dishes and gentle customers, not the whole menu', () => {
     const late = new TacoKitchenState({ level: 40, xp: 0, coins: 0, menuStep: 1 });
     expect(late.dishes).toHaveLength(1);
-    expect(late.levelInfo.maxCustomers).toBe(3);
+    expect(late.levelInfo.maxCustomers).toBe(1);
+    expect(late.levelInfo.orderSize).toEqual([1, 1]);
+    const levelThree = new TacoKitchenState({ level: 40, xp: 0, coins: 0, menuStep: 3 });
+    expect(levelThree.levelInfo.maxCustomers).toBe(2);
+    expect(levelThree.levelInfo.orderSize).toEqual([1, 2]);
   });
 });
 
