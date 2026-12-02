@@ -1,80 +1,88 @@
 import { describe, expect, it } from 'vitest';
 import { defaultConfig } from '../src/game/config';
+import { CUSTOMER_LOOK_MIN } from '../src/game/KitchenState';
 import { defaultPizzaConfig } from '../src/game/pizza/pizzaConfig';
-import { PizzaKitchenState, PLATE_COUNT } from '../src/game/pizza/PizzaKitchenState';
+import { PizzaKitchenState, type PizzaCustomer } from '../src/game/pizza/PizzaKitchenState';
 import { tapPizzaZone } from '../src/game/pizza/pizzaZones';
 
 const zone = (id: string) => defaultPizzaConfig.zones.find((z) => z.id === id)!;
-const kitchen = () => new PizzaKitchenState({ level: 30, xp: 0, coins: 0, menuStep: 10, menuXp: 0 }, defaultConfig, defaultPizzaConfig);
-
-/** Bake a garlic bread until it is ready (but not burnt). */
-function readyBread(k: PizzaKitchenState): number {
-  expect(k.startSide('garlic_bread')).toBe(true);
-  const i = k.smallOven.findIndex((t) => t);
-  for (let n = 0; n < 4000 && k.smallOven[i]?.phase === 'cooking'; n++) k.update(0.05);
-  expect(k.smallOven[i]?.phase).toBe('ready');
-  return i;
-}
-const noOrders = (k: PizzaKitchenState) => {
-  k.customers = [];
+const kitchen = () => {
+  const k = new PizzaKitchenState({ level: 30, xp: 0, coins: 0, menuStep: 10, menuXp: 0 }, defaultConfig, defaultPizzaConfig);
   k.nextArrival = 1e9;
+  k.nextEventIn = 1e9;
+  return k;
+};
+const customer = (k: PizzaKitchenState, items: string[]): PizzaCustomer => {
+  const c: PizzaCustomer = { id: 100 + k.customers.length, seat: k.customers.length, look: CUSTOMER_LOOK_MIN, items, delivered: items.map(() => false), price: 50, patience: 60, patienceMax: 60, age: 5, type: 'regular', mood: 'waiting', leaveIn: 0 };
+  k.customers.push(c);
+  return c;
+};
+/** Build a cheese pizza, bake it in a brick slot until it is ready (not burnt) and return the slot. */
+const readyPizza = (k: PizzaKitchenState): number => {
+  const b = k.startPizza()!;
+  k.addIngredient('sauce:tomato', b);
+  k.addIngredient('cheese:mozzarella', b);
+  k.finishPizza(b);
+  expect(k.sendToOven(b)).toBe(true);
+  const slot = k.ovens.findIndex((o) => o && o.board === b);
+  const o = k.ovens[slot]!;
+  o.t = defaultPizzaConfig.timed.pizza.readyAfter + 0.1;
+  o.phase = 'ready';
+  return slot;
 };
 
-describe('Pizza Place plates beside the ice cream machine', () => {
-  it('has three plate zones', () => {
-    expect(PLATE_COUNT).toBe(3);
-    for (let i = 0; i < PLATE_COUNT; i++) expect(zone(`plate_${i}`).action).toBe('plate');
+describe('Pizza Place four serving plates', () => {
+  it('has four plate zones, plate_1 to plate_4', () => {
+    expect(kitchen().plates).toHaveLength(4);
+    for (let i = 1; i <= 4; i++) expect(zone(`plate_${i}`).action).toBe('plate');
   });
 
-  it('a ready side nobody ordered goes onto a plate and does not burn', () => {
+  it('a ready pizza nobody ordered goes onto a plate and does not burn', () => {
     const k = kitchen();
-    const i = readyBread(k);
-    noOrders(k);
-    tapPizzaZone(k, zone('small_oven'));
-    expect(k.smallOven[i]).toBeNull();
-    expect(k.plates.filter(Boolean).length).toBe(1);
-    expect(k.plates[0]?.dish).toBe('garlic_bread');
+    const slot = readyPizza(k);
+    expect(k.tapOven(slot)).toBe(true);
+    expect(k.ovens[slot]).toBeNull();
+    expect(k.plates.filter(Boolean)).toHaveLength(1);
+    expect(k.plates[0]?.dish).toBe('cheese_pizza');
     for (let n = 0; n < 4000; n++) k.update(0.05); // a long time: still there, never burnt
-    expect(k.plates[0]?.dish).toBe('garlic_bread');
+    expect(k.plates[0]?.dish).toBe('cheese_pizza');
   });
 
-  it('a plated side serves a customer who orders it later', () => {
+  it('a plated pizza serves a customer who orders it later', () => {
     const k = kitchen();
-    readyBread(k);
-    noOrders(k);
-    tapPizzaZone(k, zone('small_oven'));
-    k.customers = [];
-    k.spawnCustomer();
-    const c = k.customers[0];
-    c.items = ['garlic_bread'];
-    c.delivered = [false];
-    expect(k.servePlate(0)).toBe(true);
+    k.tapOven(readyPizza(k));
+    const c = customer(k, ['cheese_pizza']);
+    expect(k.tapPlate(0)).toBe(true);
     expect(k.plates[0]).toBeNull();
     expect(c.delivered[0]).toBe(true);
   });
 
-  it('tapping a plate nobody wants keeps the food on it', () => {
+  it('tapping a plate nobody wants keeps the pizza on it', () => {
     const k = kitchen();
-    readyBread(k);
-    noOrders(k);
-    tapPizzaZone(k, zone('small_oven'));
+    k.tapOven(readyPizza(k));
     expect(k.tapPlate(0)).toBe(false);
-    expect(k.plates[0]?.dish).toBe('garlic_bread');
+    expect(k.plates[0]?.dish).toBe('cheese_pizza');
   });
 
-  it('when all plates are full the food stays in the oven', () => {
+  it('tapping the plate zone does the same as tapPlate', () => {
     const k = kitchen();
-    noOrders(k);
-    k.plates = k.plates.map(() => ({ dish: 'garlic_bread', perfect: false }));
-    const i = readyBread(k);
-    noOrders(k);
-    expect(k.serveTray('small', i)).toBe(false);
-    expect(k.smallOven[i]?.dish).toBe('garlic_bread');
+    k.tapOven(readyPizza(k));
+    const c = customer(k, ['cheese_pizza']);
+    tapPizzaZone(k, zone('plate_1'));
+    expect(c.delivered[0]).toBe(true);
+  });
+
+  it('when all four plates are full the pizza stays in the oven', () => {
+    const k = kitchen();
+    const slot = readyPizza(k);
+    k.plates = k.plates.map(() => ({ dish: 'cheese_pizza', status: 'baked' }) as never);
+    expect(k.tapOven(slot)).toBe(false);
+    expect(k.ovens[slot]).not.toBeNull();
   });
 
   it('reopening clears the plates', () => {
     const k = kitchen();
-    k.plates[0] = { dish: 'garlic_bread', perfect: false };
+    k.tapOven(readyPizza(k));
     k.closed = true;
     k.reopen();
     expect(k.plates.every((p) => p === null)).toBe(true);

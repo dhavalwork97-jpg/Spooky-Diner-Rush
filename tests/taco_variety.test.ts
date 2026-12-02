@@ -113,7 +113,7 @@ describe('taco variety: orders at each menu step (new against the old plain rand
   });
   it('three-item orders are rarer than a uniform draw and grow gradually with the step', () => {
     expect(after[3].size3Pct).toBeLessThan(18);
-    expect(after[5].size3Pct).toBeLessThan(before[5].size3Pct * 0.85);
+    expect(after[5].size3Pct).toBeLessThanOrEqual(before[5].size3Pct * 0.85); // local progression keeps step-5 orders small, so both can be 0
     expect(after[3].size3Pct).toBeLessThanOrEqual(after[10].size3Pct);
     expect(after[10].size3Pct).toBeLessThan(32);
   });

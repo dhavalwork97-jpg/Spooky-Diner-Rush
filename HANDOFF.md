@@ -1,3 +1,7 @@
+# IN PROGRESS (2026-12-02) - Fix failing tests on main 5050a37 (branch fix/tests-after-pizza-taco-changes)
+Found: main fails typecheck, build and 40 tests (14 files) after the Taco progression (b8b38da) and Pizza two-oven/four-plate (c4544eb) commits; tests were not updated.
+Plan: per test decide outdated expectation vs real regression; fix real regressions in code, update outdated tests; rerun typecheck/test/build/build:crazygames. Owner approved git ops (2026-12-02).
+
 # READY FOR PLAYTEST (2026-12-02) - Diner retention patch (owner supplied), branch feat/retention from main c274132
 Plan: apply the supplied patch (hand-place hunks that do not apply), update affected tests, run typecheck/test/build/build:crazygames, browser check. No commit/push/merge without owner approval.
 Earlier status (superseded): patch applied. Typecheck, build, build:crazygames pass. Tests 1092 pass, 3 skipped, 4 FAIL on real patch defects (left failing on purpose):
@@ -1087,3 +1091,10 @@ DONE, committed: blue_yeti, pink_fuzz, mummy_ghost (calm/upset/angry/happy clips
 - Tests: tests/ghost_looks.test.ts (new), customermotion updated. typecheck, vitest (802 pass), build, build:crazygames OK.
 Pacing finding (NO XP change made): first minute already fast (Lv2 ~22 s, Lv3 ~60 s). Slow zone is Lv 8-10 (Lv 9 XP cliff 500->820; Taco at ~11 min). Smoothing it needs the Lv-20 pace floor in tests/sim_late.test.ts lowered (owner approval).
 Not done: real-device memory test; regulars using new looks.
+
+## 2026-12-02 fix/tests-after-pizza-taco-changes - STATUS (uncommitted)
+- Root cause: c4544eb (Pizza two ovens + 4 plates) was merged from a STALE PizzaScene and dropped main features: SceneLifecycle (AdBreakController, DebugSaveGuard, handleSceneBlur, portrait block), LocalAnalytics, withChoices, Recipe Book NEW badge, next-menu hint, window video, cancelDrag on close, tip double-count fix. It also dropped rushCoins/rushServed/rushTotal reset in PizzaKitchenState.reopen().
+- Fix: src/scenes/PizzaScene.ts = c4544eb~1 version + the redesign hunks re-applied (plateReady/platesFull, small oven, plate-only serving, new texts, "Pizza Level N"). Restored the rush resets in reopen().
+- Tests updated to the new pizza-only design (no sides/fryer/ice, 1 item per order, plates): pizza_plates (rewritten), pizza_combo, pizza_perfect, pizza_rush, pizza_extras, pizza_kitchen, pizza_sim, pizza_data; Taco/pace expectations updated to owner's local-progression design: menu_pace, taco, taco_sim, taco_variety.
+- To check by eye (owner): Pizza window video alignment with the new pizza_back.webp.
+

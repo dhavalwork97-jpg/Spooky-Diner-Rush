@@ -87,12 +87,13 @@ describe('two-slot brick oven and one-slot small oven', () => {
   });
   it('the small pizza oven cooks one independently of the two brick slots', () => {
     const k = make();
-    const a = buildCheese(k), b = buildCheese(k);
+    // Three boards only: one pizza in a brick slot, one in the small oven, one still waiting on its board.
+    const a = buildCheese(k);
     expect(k.sendToOven(a)).toBe(true);
-    expect(k.sendToOven(b)).toBe(true);
     const small = buildCheese(k);
     expect(k.sendToSmallPizzaOven(small)).toBe(true);
     expect(k.smallPizzaOven?.board).toBe(small);
+    expect(k.ovens.filter(Boolean)).toHaveLength(1); // the brick slots are independent of the small oven
     const extra = buildCheese(k);
     expect(k.sendToSmallPizzaOven(extra)).toBe(false);
     expect(k.boards[extra].item?.status).toBe('built');

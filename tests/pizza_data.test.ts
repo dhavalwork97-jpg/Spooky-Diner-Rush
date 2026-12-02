@@ -134,7 +134,8 @@ describe('Pizza local-level display', () => {
   it('the new-recipe card names the station and ingredients', () => {
     for (const d of cfg.dishes) {
       const t = pizzaRecipeIntro(cfg, d);
-      expect(t.text).toContain(pizzaStationName(d));
+      if (d.kind === 'pizza') expect(t.text).toMatch(/brick oven holds two pizzas; the small oven holds one.*plate/s);
+      else expect(t.text).toContain(pizzaStationName(d));
       expect(t.title).toBe(d.name);
     }
     expect(pizzaRecipeIntro(cfg, cfg.dishes[0]).text).toMatch(/Dough, then/);

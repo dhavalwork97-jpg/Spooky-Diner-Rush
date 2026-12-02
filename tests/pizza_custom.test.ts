@@ -135,7 +135,7 @@ describe('custom orders in the kitchen', () => {
     expect(k.tapOven(0)).toBe(true);
     const coins0 = k.coins;
     const xp0 = k.xp;
-    expect(k.serveBoard(b, c.id)).toBe(true);
+    expect(k.tapPlate(k.plates.findIndex((p) => p !== null))).toBe(true);
     const done = k.events.find((e) => e.type === 'orderDone') as Extract<(typeof k.events)[number], { type: 'orderDone' }>;
     expect(done).toBeTruthy();
     const dish = customDish(P, r);
@@ -155,7 +155,7 @@ describe('custom orders in the kitchen', () => {
     k.sendToOven(b);
     k.update(10);
     k.tapOven(0);
-    expect(k.serveBoard(b, c.id)).toBe(false); // not what this customer ordered
+    expect(k.tapPlate(k.plates.findIndex((p) => p !== null))).toBe(false); // not what this customer ordered
     expect(c.delivered).toEqual([false]);
   });
   it('incorrect ingredients are refused, and the right ones still finish the pizza', () => {
@@ -183,7 +183,7 @@ describe('custom orders in the kitchen', () => {
     k.sendToOven(b);
     k.update(10);
     k.tapOven(0);
-    expect(k.serveBoard(b, c.id)).toBe(false);
+    expect(k.tapPlate(k.plates.findIndex((p) => p !== null))).toBe(false);
   });
   it('custom pizzas are not recipes: not on the menu, not saved, no lesson', () => {
     const { k, c, r } = withCustom(6);
@@ -195,7 +195,7 @@ describe('custom orders in the kitchen', () => {
     k.sendToOven(b);
     k.update(10);
     k.tapOven(0);
-    k.serveBoard(b, c.id);
+    k.tapPlate(k.plates.findIndex((p) => p !== null));
     expect(Object.keys(k.dishServes).some(isCustomId)).toBe(false);
     expect(k.events.some((e) => e.type === 'recipeServed' && isCustomId((e as { dish: string }).dish))).toBe(false);
     expect(k.familiarity(c.items[0])).toBe('normal');

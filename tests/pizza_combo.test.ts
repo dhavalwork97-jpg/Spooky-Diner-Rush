@@ -50,90 +50,15 @@ describe('combo meal rule (pure)', () => {
 });
 
 describe('combo meal in the kitchen', () => {
-  it('a complete pizza + side + ice cream order pays the bonus once, about +25% coins and XP', () => {
+  it('Pizza Place is pizza-only (no sides, fryer or ice cream), so a single pizza order never pays a combo bonus', () => {
     const k = make();
-    const c = cust(k, ['cheese_pizza', 'garlic_bread', 'ice_cream']);
-    const b = bakedCheese(k);
-    k.startSide('garlic_bread');
-    k.startIce();
-    k.update(8);
-    expect(k.serveTray('small', 0, c.id)).toBe(true);
-    expect(k.serveIce(0, c.id)).toBe(true);
-    expect(combos(k)).toHaveLength(0); // one item still missing
-    const coins0 = k.coins;
-    const xp0 = k.xp;
-    expect(k.serveBoard(b, c.id)).toBe(true);
-    const ev = combos(k);
-    expect(ev).toHaveLength(1);
-    const done = k.events.find((e) => e.type === 'orderDone') as Extract<(typeof k.events)[number], { type: 'orderDone' }>;
-    const bonus = ev[0] as Extract<(typeof k.events)[number], { type: 'comboMeal' }>;
-    expect(k.coins - coins0).toBe(done.coins);
-    expect(k.xp - xp0).toBe(done.xp);
-    expect(bonus.coins).toBeGreaterThan(0);
-    expect(bonus.coins / (done.coins - bonus.coins)).toBeCloseTo(0.25, 1);
-    expect(bonus.xp / (done.xp - bonus.xp)).toBeCloseTo(0.25, 1);
-  });
-  it('an incomplete order (2 of 3 served) gets no bonus', () => {
-    const k = make();
-    const c = cust(k, ['cheese_pizza', 'garlic_bread', 'ice_cream']);
-    k.startSide('garlic_bread');
-    k.startIce();
-    k.update(8);
-    k.serveTray('small', 0, c.id);
-    k.serveIce(0, c.id);
-    expect(c.delivered).toEqual([false, true, true]);
-    expect(combos(k)).toHaveLength(0);
-    expect(k.events.some((e) => e.type === 'orderDone')).toBe(false);
-  });
-  it('a customer who leaves unhappy with a partly served combo order gets no bonus', () => {
-    const k = make();
-    const c = cust(k, ['cheese_pizza', 'garlic_bread', 'ice_cream']);
-    k.startSide('garlic_bread');
-    k.update(8);
-    k.serveTray('small', 0, c.id);
-    k.update(300);
-    expect(combos(k)).toHaveLength(0);
-  });
-  it('serving again after the order is complete never pays a second bonus', () => {
-    const k = make();
-    const c = cust(k, ['cheese_pizza', 'garlic_bread', 'ice_cream']);
-    const b = bakedCheese(k);
-    k.startSide('garlic_bread');
-    k.startIce();
-    k.update(8);
-    k.serveTray('small', 0, c.id);
-    k.serveIce(0, c.id);
-    k.serveBoard(b, c.id);
-    const coins = k.coins;
-    expect(k.serveBoard(b, c.id)).toBe(false);
-    expect(k.serveTray('small', 0, c.id)).toBe(false);
-    expect(k.serveIce(0, c.id)).toBe(false);
-    expect(combos(k)).toHaveLength(1);
-    expect(k.coins).toBe(coins);
-  });
-  it('orders that are not pizza + side + ice cream get no bonus', () => {
-    const k = make();
-    const c = cust(k, ['garlic_bread', 'fries', 'ice_cream']);
-    k.startSide('garlic_bread');
-    k.startFried('fries');
-    k.startIce();
-    k.update(8);
-    k.serveTray('small', 0, c.id);
-    k.serveTray('fryer', 0, c.id);
-    k.serveIce(0, c.id);
+    expect(k.smallOven).toHaveLength(0);
+    expect(k.fryer).toHaveLength(0);
+    expect(k.ice).toHaveLength(0);
+    const c = cust(k, ['cheese_pizza']);
+    bakedCheese(k);
+    expect(k.tapPlate(k.plates.findIndex((p) => p !== null))).toBe(true);
     expect(c.mood).toBe('happy');
     expect(combos(k)).toHaveLength(0);
-  });
-  it('a fries side counts as the side', () => {
-    const k = make();
-    const c = cust(k, ['cheese_pizza', 'fries', 'ice_cream']);
-    const b = bakedCheese(k);
-    k.startFried('fries');
-    k.startIce();
-    k.update(8);
-    k.serveTray('fryer', 0, c.id);
-    k.serveIce(0, c.id);
-    k.serveBoard(b, c.id);
-    expect(combos(k)).toHaveLength(1);
   });
 });

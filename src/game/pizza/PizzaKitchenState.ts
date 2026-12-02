@@ -1265,6 +1265,9 @@ export class PizzaKitchenState {
     this.ice = this.ice.map(() => null);
     this.customers = [];
     this.tickets = [];
+    this.rushCoins = 0;
+    this.rushServed = 0;
+    this.rushTotal = 0;
     this.history = emptyHistory();
     this.nextArrival = 1;
     this.combo = 0;

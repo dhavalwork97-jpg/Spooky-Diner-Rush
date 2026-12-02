@@ -276,8 +276,8 @@ describe('menu gates', () => {
     const s = new TacoKitchenState({ level: 40, xp: 0, coins: 0, menuStep: 1 });
     expect(s.dishes.map((d) => d.id)).toEqual(['veggies_soft_taco']);
     expect(s.drinks.map((d) => d.id)).toEqual(['horchata']);
-    expect(s.levelInfo.maxCustomers).toBe(3);
-    expect(s.levelInfo.orderSize).toEqual([1, 2]);
+    expect(s.levelInfo.maxCustomers).toBe(1);
+    expect(s.levelInfo.orderSize).toEqual([1, 1]);
   });
 });
 
