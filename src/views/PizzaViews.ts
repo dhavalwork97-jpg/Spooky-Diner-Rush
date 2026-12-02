@@ -81,7 +81,8 @@ const ROLL_MS = 260;
 class PizzaPicture {
   readonly box: Phaser.GameObjects.Container;
   private sig = '';
-  constructor(private scene: Phaser.Scene, private diameter: number, depth: number) {
+  /** `squash` flattens the picture vertically so a round pizza lies on a plate or board seen at an angle (1 = seen from straight above). */
+  constructor(private scene: Phaser.Scene, private diameter: number, depth: number, private squash = 1) {
     this.box = scene.add.container(0, 0).setDepth(depth).setVisible(false);
   }
   setPos(x: number, y: number): void {
@@ -112,7 +113,13 @@ class PizzaPicture {
     const sauce = item.placed.find((p) => p.startsWith('sauce:'))?.slice(6);
     const cheese = item.placed.find((p) => p.startsWith('cheese:'))?.slice(7);
     const phaseName = phase === 'warning' || phase === 'danger' ? 'overcooking' : phase === 'burnt' ? 'burnt' : 'ready';
-    if (mode === 'oven') {
+    // A baked pizza lying on a board or plate: the finished dish picture (the same art as the order bubbles), not tinted raw layers.
+    const baked = mode === 'top' && phase !== null;
+    const dishId = item.dish && !isCustomId(item.dish) ? item.dish : null;
+    const bakedIcon = baked ? add(atlasKey('pizza_icons'), dishId ? dishId.replace(/_pizza$/, '') : cheese === 'white' ? 'white' : 'cheese', D, true) : null;
+    if (bakedIcon) {
+      // The picture already shows the dish's toppings; a build-your-own pizza gets its chosen toppings scattered over a plain base below.
+    } else if (mode === 'oven') {
       // Baked layers are drawn in the oven's slanted view already.
       add(atlasKey('baked_layers'), `dough_${phaseName}`, D, phase === 'cooking');
       if (cheese) add(atlasKey('baked_layers'), `${cheese === 'white' ? 'white_cheese' : 'cheese'}_${phaseName}`, D * 0.92, phase === 'cooking');
@@ -121,7 +128,7 @@ class PizzaPicture {
       if (sauce) add(raw, `sauce_${sauce}`, D * 0.9, true);
       if (cheese) add(raw, `cheese_${cheese}`, D * 0.9, true);
     }
-    const tops = item.placed.filter((p) => p.startsWith('topping:')).map((p) => p.slice(8));
+    const tops = bakedIcon && dishId ? [] : item.placed.filter((p) => p.startsWith('topping:')).map((p) => p.slice(8));
     tops.forEach((t, ti) => {
       const atlas = atlasKey(TOP_FRAMES_A.has(t) ? 'toppings_a' : 'toppings_b');
       const rng = makeRng(item.id * 7919 + ti * 131 + 5);
@@ -134,7 +141,7 @@ class PizzaPicture {
         img.setPosition(Math.cos(ang) * rad, Math.sin(ang) * rad * (mode === 'oven' ? 0.55 : 1)).setRotation(rng() * Math.PI * 2);
       }
     });
-    this.box.setScale(1, mode === 'oven' ? 1 : 1);
+    this.box.setScale(1, mode === 'oven' ? 1 : this.squash);
   }
 }
 
@@ -173,9 +180,10 @@ export class PizzaViews {
     this.bigDoor = new OvenDoorMachine(o.doorMinGap, o.openSeconds, o.closeSeconds);
     this.smallDoor = new OvenDoorMachine(o.doorMinGap, o.openSeconds, o.closeSeconds);
     this.buildStations();
-    const boardD = Math.min(...cfg.zones.filter((z) => z.action === 'board').map((z) => Math.min(z.width * bg.width, z.height * bg.height))) * 0.98;
+    // Boards and plates are seen at an angle (ellipses), so their pizzas are sized by zone width and flattened a little.
+    const boardD = Math.min(...cfg.zones.filter((z) => z.action === 'board').map((z) => z.width * bg.width)) * 0.84;
     for (let i = 0; i < s.boards.length; i++) {
-      this.boards.push(new PizzaPicture(scene, boardD, DEPTH_ITEMS));
+      this.boards.push(new PizzaPicture(scene, boardD, DEPTH_ITEMS, 0.68));
       this.boardDiameter = boardD;
     }
     const ovenZones = cfg.zones.filter((z) => z.action === 'oven');
@@ -185,8 +193,8 @@ export class PizzaViews {
     const smallPizzaD = smallPizzaZone ? Math.min(smallPizzaZone.width * bg.width, smallPizzaZone.height * bg.height) * 0.66 : 75;
     this.smallPizzaPic = new PizzaPicture(scene, smallPizzaD, DEPTH_OVEN + 1);
     const plateZones = cfg.zones.filter((z) => z.action === 'plate').sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-    const plateD = plateZones.length ? Math.min(...plateZones.map((z) => Math.min(z.width * bg.width, z.height * bg.height))) * 0.82 : 90;
-    for (let i = 0; i < s.plates.length; i++) this.platePics.push(new PizzaPicture(scene, plateD, DEPTH_ITEMS));
+    const plateD = plateZones.length ? Math.min(...plateZones.map((z) => z.width * bg.width)) * 0.62 : 90;
+    for (let i = 0; i < s.plates.length; i++) this.platePics.push(new PizzaPicture(scene, plateD, DEPTH_ITEMS, 0.52));
   }
 
   // ---------------------------------------------------------------- layout helpers
