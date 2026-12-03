@@ -8,6 +8,7 @@ import { defaultPizzaConfig, type DishDef, type PizzaConfig, type PizzaZone } fr
 import type { PizzaItem, PizzaKitchenState } from '../game/pizza/PizzaKitchenState';
 import sheetMeta from '../../data/pizza_sheets.json';
 import { SaveSystem } from '../systems/SaveSystem';
+import { MUSTARD } from '../art/builders';
 import { pop, shake } from '../anim/helpers';
 import type { ParticlePool } from '../anim/ParticlePool';
 import type { Ring } from './Ring';
@@ -30,7 +31,7 @@ interface SheetMeta {
 }
 const SHEETS = sheetMeta as unknown as Record<string, SheetMeta>;
 
-const ATLASES = ['raw_layers', 'baked_layers', 'toppings_a', 'toppings_b', 'ingredient_icons', 'pizza_icons', 'pizza_plated', 'sides_items', 'fried_items', 'effects', 'cups_icons'] as const;
+const ATLASES = ['raw_layers', 'baked_layers', 'toppings_a', 'toppings_b', 'ingredient_icons', 'pizza_icons', 'pizza_plated', 'pizza_prep', 'sides_items', 'fried_items', 'effects', 'cups_icons'] as const;
 /** pizza_plated frames: a 3/4-view pizza (body ellipse 618 x 420 in a 718 x 520 frame that also holds its soft shadow). */
 const PLATED_PAD = 718 / 618;
 const PLATED_BODY_RATIO = 420 / 618;
@@ -91,6 +92,10 @@ class PizzaPicture {
   setPos(x: number, y: number): void {
     this.box.setPosition(x, y);
   }
+  /** A quick squash-and-stretch on top of the picture's own flattening (1, 1 = none), like the diner's food squishing when it lands. */
+  setSquish(sx: number, sy: number): void {
+    this.box.setScale(sx, this.squash * sy);
+  }
   hide(): void {
     this.box.setVisible(false);
     this.sig = '';
@@ -136,11 +141,19 @@ class PizzaPicture {
       add(atlasKey('baked_layers'), `dough_${phaseName}`, D, phase === 'cooking');
       if (cheese) add(atlasKey('baked_layers'), `${cheese === 'white' ? 'white_cheese' : 'cheese'}_${phaseName}`, D * 0.92, phase === 'cooking');
     } else {
-      add(raw, 'dough_disc', D, true);
-      if (sauce) add(raw, `sauce_${sauce}`, D * 0.9, true);
-      if (cheese) add(raw, `cheese_${cheese}`, D * 0.9, true);
+      // Raw preparation step: one painted 3/4-view picture per step (dough, then sauce, then cheese over that sauce); the old flat layers stay as a fallback.
+      const prepFrame = sauce && cheese ? `cheese_${cheese}_${sauce}` : sauce ? `sauce_${sauce}` : 'dough';
+      const prepPic = add(atlasKey('pizza_prep'), prepFrame, D * PLATED_PAD, true);
+      if (prepPic) prepPic.setScale(prepPic.scaleX, prepPic.scaleX / PLATED_BODY_RATIO);
+      else {
+        add(raw, 'dough_disc', D, true);
+        if (sauce) add(raw, `sauce_${sauce}`, D * 0.9, true);
+        if (cheese) add(raw, `cheese_${cheese}`, D * 0.9, true);
+      }
     }
     const tops = bakedIcon && dishId ? [] : item.placed.filter((p) => p.startsWith('topping:')).map((p) => p.slice(8));
+    const flat = mode === 'oven' ? 1 : this.squash;
+    const pieces: { img: Phaser.GameObjects.Image; y: number }[] = [];
     tops.forEach((t, ti) => {
       const atlas = atlasKey(TOP_FRAMES_A.has(t) ? 'toppings_a' : 'toppings_b');
       const rng = makeRng(item.id * 7919 + ti * 131 + 5);
@@ -148,11 +161,18 @@ class PizzaPicture {
       for (let i = 0; i < count; i++) {
         const ang = rng() * Math.PI * 2;
         const rad = Math.sqrt(rng()) * D * (mode === 'oven' ? 0.3 : 0.32);
-        const img = add(atlas, `${t}_${1 + Math.floor(rng() * 3)}`, D * 0.17, true);
+        const img = add(atlas, `${t}_${1 + Math.floor(rng() * 3)}`, D * 0.22, true);
         if (!img) continue;
-        img.setPosition(Math.cos(ang) * rad, Math.sin(ang) * rad * (mode === 'oven' ? 0.55 : 1)).setRotation(rng() * Math.PI * 2);
+        // The pieces are painted in the same 3/4 view as the pizza, so they are neither rotated nor flattened again: undo the container's squash and only mirror some of them.
+        img.setScale(img.scaleX, img.scaleX / flat);
+        if (rng() < 0.5) img.setFlipX(true);
+        const y = Math.sin(ang) * rad * (mode === 'oven' ? 0.55 : 1);
+        img.setPosition(Math.cos(ang) * rad, y);
+        pieces.push({ img, y });
       }
     });
+    // Pieces nearer the front overlap the ones behind them.
+    pieces.sort((a, b) => a.y - b.y).forEach((q) => this.box.bringToTop(q.img));
     this.box.setScale(1, mode === 'oven' ? 1 : this.squash);
   }
 }
@@ -178,6 +198,12 @@ export class PizzaViews {
   private boards: PizzaPicture[] = [];
   private boardDiameter = 0;
   private platePics: PizzaPicture[] = [];
+  // A cooked pizza hovers over its plate like the diner's served food: it bobs gently, a soft shadow stays on the plate and a glow pulses while it waits to be served.
+  private plateShadow: Phaser.GameObjects.Ellipse[] = [];
+  private plateGlow: Phaser.GameObjects.Ellipse[] = [];
+  private plateItem: number[] = [];
+  private plateSince: number[] = [];
+  private plateSize = 90;
   private ovenPics: PizzaPicture[] = [];
   private smallPizzaPic?: PizzaPicture;
   private rings = new Map<string, Ring>();
@@ -193,7 +219,7 @@ export class PizzaViews {
     this.smallDoor = new OvenDoorMachine(o.doorMinGap, o.openSeconds, o.closeSeconds);
     this.buildStations();
     // Boards and plates are seen at an angle (ellipses), so their pizzas are sized by zone width and flattened a little.
-    const boardD = Math.min(...cfg.zones.filter((z) => z.action === 'board').map((z) => z.width * bg.width)) * 0.84;
+    const boardD = Math.min(...cfg.zones.filter((z) => z.action === 'board').map((z) => z.width * bg.width)) * 0.77;
     for (let i = 0; i < s.boards.length; i++) {
       this.boards.push(new PizzaPicture(scene, boardD, DEPTH_ITEMS, 0.68));
       this.boardDiameter = boardD;
@@ -205,8 +231,15 @@ export class PizzaViews {
     const smallPizzaD = smallPizzaZone ? Math.min(smallPizzaZone.width * bg.width, smallPizzaZone.height * bg.height) * 0.66 : 75;
     this.smallPizzaPic = new PizzaPicture(scene, smallPizzaD, DEPTH_OVEN + 1);
     const plateZones = cfg.zones.filter((z) => z.action === 'plate').sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-    const plateD = plateZones.length ? Math.min(...plateZones.map((z) => z.width * bg.width)) * 0.62 : 90;
-    for (let i = 0; i < s.plates.length; i++) this.platePics.push(new PizzaPicture(scene, plateD, DEPTH_ITEMS, 0.52));
+    const plateD = plateZones.length ? Math.min(...plateZones.map((z) => z.width * bg.width)) * 0.72 : 90;
+    this.plateSize = plateD;
+    for (let i = 0; i < s.plates.length; i++) {
+      this.platePics.push(new PizzaPicture(scene, plateD, DEPTH_ITEMS, 0.55));
+      this.plateShadow.push(scene.add.ellipse(0, 0, plateD * 0.95, plateD * 0.3, 0x000000, 0.22).setDepth(DEPTH_ITEMS - 2).setVisible(false));
+      this.plateGlow.push(scene.add.ellipse(0, 0, plateD * 1.2, plateD * 0.66, MUSTARD, 0.2).setDepth(DEPTH_ITEMS - 1).setVisible(false));
+      this.plateItem.push(-1);
+      this.plateSince.push(0);
+    }
   }
 
   // ---------------------------------------------------------------- layout helpers
@@ -350,11 +383,39 @@ export class PizzaViews {
       const zone = zones[i];
       if (!pic || !zone || !item) {
         pic?.hide();
+        this.plateShadow[i]?.setVisible(false);
+        this.plateGlow[i]?.setVisible(false);
+        this.plateItem[i] = -1;
         return;
       }
       const at = this.spot(zone);
-      pic.setPos(at.x, at.y);
+      const t = this.scene.time.now;
+      const reduce = SaveSystem.reduceMotion();
+      if (this.plateItem[i] !== item.id) {
+        this.plateItem[i] = item.id;
+        this.plateSince[i] = t;
+      }
+      const age = t - this.plateSince[i];
+      const D = this.plateSize;
+      // Same feel as the diner's served food: it drops on with a bounce, squashes a little as it lands (110 ms), then floats and drifts up and down about 3 px on a slow sine (1.8 s per swing).
+      const land = reduce ? 1 : Math.min(1, age / 320);
+      const k = reduce ? 1 : Phaser.Math.Easing.Bounce.Out(land);
+      const bob = reduce ? 0 : -(1.5 + 1.5 * Math.sin((t / 1800 + i * 0.37) * Math.PI * 2));
+      const lift = D * 0.1;
+      pic.setPos(at.x, at.y - lift + bob - (1 - k) * D * 0.7);
+      pic.box.setAlpha(reduce ? 1 : Math.min(1, age / 120));
       pic.show(item, 'top', item.bakedPhase);
+      const squishAge = age - 320;
+      const sq = !reduce && squishAge > 0 && squishAge < 220 ? Math.sin((squishAge / 220) * Math.PI) * 0.12 : 0;
+      pic.setSquish(1 + sq, 1 - sq);
+      // A flat contact shadow stays on the plate; it shrinks and fades a little while the pizza is lifted (like the diner's items).
+      const rise = Math.min(1, (lift - bob + (1 - k) * D * 0.7) / (D * 0.2));
+      this.plateShadow[i].setVisible(true).setPosition(at.x, at.y + D * 0.08).setScale(1 - rise * 0.3, 1).setAlpha(0.22 * (1 - rise * 0.35) * k);
+      // The glow tells how the bake went: gold while perfect, orange then red as it overcooks, none once burnt.
+      const glowColor = item.bakedPhase === 'ready' ? MUSTARD : item.bakedPhase === 'warning' ? 0xff9a3c : item.bakedPhase === 'danger' ? 0xff5a4a : null;
+      const glow = this.plateGlow[i];
+      if (glowColor === null) glow.setVisible(false);
+      else glow.setVisible(true).setPosition(at.x, at.y + D * 0.02).setFillStyle(glowColor, 1).setAlpha((reduce ? 0.24 : 0.16 + 0.14 * (0.5 + 0.5 * Math.sin((t / 600 + i) * Math.PI))) * k);
     });
   }
 
