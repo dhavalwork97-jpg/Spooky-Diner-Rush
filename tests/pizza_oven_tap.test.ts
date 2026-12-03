@@ -37,3 +37,29 @@ describe('tapping an empty oven loads the pizza on the board', () => {
     expect(k.drainEvents().filter((e) => e.type === 'invalid')).toHaveLength(0);
   });
 });
+
+describe('tapping a finished pizza on a board', () => {
+  it('goes to the small oven when both brick slots are busy', () => {
+    const k = make();
+    for (let i = 0; i < 3; i++) {
+      cheesePizza(k);
+      const b = k.boards.findIndex((x) => x.item?.status === 'building');
+      k.finishPizza(b);
+      if (i < 2) k.sendToOven(b);
+    }
+    const third = k.boards.findIndex((x) => x.item?.status === 'built');
+    expect(third).toBeGreaterThanOrEqual(0);
+    expect(k.tapBoard(third)).toBe(true);
+    expect(k.smallPizzaOven?.phase).toBe('cooking');
+    expect(k.ovens.filter(Boolean)).toHaveLength(2);
+  });
+  it('prefers the brick oven when a slot is free', () => {
+    const k = make();
+    cheesePizza(k);
+    const b = k.boards.findIndex((x) => x.item?.status === 'building');
+    k.finishPizza(b);
+    expect(k.tapBoard(b)).toBe(true);
+    expect(k.ovens.filter(Boolean)).toHaveLength(1);
+    expect(k.smallPizzaOven).toBeNull();
+  });
+});

@@ -1119,3 +1119,8 @@ Not done: real-device memory test; regulars using new looks.
 - Applied patch 5/6 (round plates baked into the Pizza background, painted prep steps pizza_prep atlas, 3D toppings) and 6/6 (cooked pizzas hover over their plates: bob, shadow, ready glow, bounce-in) on top of main 9c2596a.
 - Owner change on top of 6/6: make the plated pizza feel like the Diner's served food (ItemView): bounce-in, then a 110 ms squash-and-stretch on landing (PizzaPicture.setSquish), a gentle ~3 px bob (1.8 s swing, same as the diner), a flat contact shadow that shrinks/fades while it is lifted, and the pulsing glow (gold perfect, orange/red as it overcooks). All in PizzaViews.syncPlates; reduce-motion keeps it still.
 - Checked in Chromium with ?test&debug (plated cheese pizza shows lifted with shadow and glow). Not checked on a phone.
+
+## 2026-12-03 IN PROGRESS feat/pizza-visual-upgrade (plan, written before editing)
+1. Pizza Place: (a) table/front counter clipping fix + 4 plates fully visible; (b) plated pizza = plate inner size, centred, tiny gap, subtle shadow only, NO glow ring / beam / big float; (c) tap built pizza on a board: brick oven if a slot is free, else small oven (tapBoard fallback); (d) oven doors open/close again (door sprites were dropped in c4544eb: ovenBig/ovenSmall never created).
+2. Taco Truck (separate branch feat/taco-smooth-station): smooth the lower-left green ingredient station texture in the background image only (no layout change). Full 3D repaint needs new Gemini art - cannot be generated here.
+3. Verify in browser, tests, both builds; do not merge without approval.
