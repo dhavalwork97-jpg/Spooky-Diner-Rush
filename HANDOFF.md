@@ -1119,3 +1119,14 @@ Not done: real-device memory test; regulars using new looks.
 - Applied patch 5/6 (round plates baked into the Pizza background, painted prep steps pizza_prep atlas, 3D toppings) and 6/6 (cooked pizzas hover over their plates: bob, shadow, ready glow, bounce-in) on top of main 9c2596a.
 - Owner change on top of 6/6: make the plated pizza feel like the Diner's served food (ItemView): bounce-in, then a 110 ms squash-and-stretch on landing (PizzaPicture.setSquish), a gentle ~3 px bob (1.8 s swing, same as the diner), a flat contact shadow that shrinks/fades while it is lifted, and the pulsing glow (gold perfect, orange/red as it overcooks). All in PizzaViews.syncPlates; reduce-motion keeps it still.
 - Checked in Chromium with ?test&debug (plated cheese pizza shows lifted with shadow and glow). Not checked on a phone.
+
+## 2026-12-03 IN PROGRESS feat/pizza-visual-upgrade (plan, written before editing)
+1. Pizza Place: (a) table/front counter clipping fix + 4 plates fully visible; (b) plated pizza = plate inner size, centred, tiny gap, subtle shadow only, NO glow ring / beam / big float; (c) tap built pizza on a board: brick oven if a slot is free, else small oven (tapBoard fallback); (d) oven doors open/close again (door sprites were dropped in c4544eb: ovenBig/ovenSmall never created).
+2. Taco Truck (separate branch feat/taco-smooth-station): smooth the lower-left green ingredient station texture in the background image only (no layout change). Full 3D repaint needs new Gemini art - cannot be generated here.
+3. Verify in browser, tests, both builds; do not merge without approval.
+
+- DONE (feat/pizza-visual-upgrade): tapBoard small-oven fallback + tests; plated pizza now sits in plate inner area (tiny hover, subtle shadow, glow ring removed). Finding: table/front-counter 'clipping' is baked into pizza_back.webp (cabinets run off the image bottom); canvas uses Phaser FIT so nothing is cropped by code. Needs new art to change.
+- NEXT: oven door sprites (brick + small pizza oven), then Taco branch.
+
+- DONE: oven doors restored. New door-only sheets public/assets/pizza/sheets/oven_big_door.webp / oven_small_door.webp (cropped door area of each frame) laid over the painted ovens (OVEN_DOORS in PizzaViews.ts, measured on the 1679px art; NOTE data/pizza.json art.width is 1536 so station/zone coords are in that space). Small door now driven by smallPizzaOven. Closed while cooking, opens when ready/empty.
+- NEXT: Taco branch feat/taco-smooth-station.

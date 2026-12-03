@@ -710,7 +710,11 @@ export class PizzaKitchenState {
     const item = this.boards[board]?.item;
     if (!item) return false;
     if (item.status === 'building') return this.finishPizza(board);
-    if (item.status === 'built') return this.sendToOven(board);
+    if (item.status === 'built') {
+      // Brick oven first; if both slots are busy, the small oven takes it (one tap, no dragging).
+      if (this.firstFree(this.ovens) < 0 && !this.smallPizzaOven) return this.sendToSmallPizzaOven(board);
+      return this.sendToOven(board);
+    }
     if (item.status === 'baking') {
       this.emit({ type: 'wobble', where: item.ovenKind === 'small' ? 'small' : 'oven', index: item.oven ?? 0 });
       return false;
