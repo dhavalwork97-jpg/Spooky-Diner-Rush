@@ -197,7 +197,7 @@ const PERK_MODS = ['fryerSpeed', 'grillSpeed', 'ovenSpeed', 'patience', 'tips', 
 export function validateDecor(data: unknown): string[] {
   const errors: string[] = [];
   const list = (data as { items?: unknown })?.items;
-  if (!Array.isArray(list) || list.length === 0) return ['decor.json: "items" must be a non-empty array'];
+  if (!Array.isArray(list)) return ['decor.json: "items" must be an array (it may be empty: the diner has no decor)'];
   const ids = new Set<string>();
   const perkSums = new Map<string, number>();
   (list as Record<string, unknown>[]).forEach((d, i) => {

@@ -20,8 +20,8 @@ type Row = { key: string; type: string; file: string; width?: number; height?: n
 const rows = (assetsJson as { assets: Row[] }).assets.filter((a) => a.file.startsWith('assets/diner_extras/'));
 
 describe('diner extras art', () => {
-  it('has the 22 sprites, all lazy, keys dx_<name>', () => {
-    expect(rows).toHaveLength(22);
+  it('has the 16 sprites, all lazy, keys dx_<name>', () => {
+    expect(rows).toHaveLength(16);
     for (const r of rows) {
       expect(r.lazy).toBe(true);
       expect(r.key).toMatch(/^dx_[a-z_]+$/);
