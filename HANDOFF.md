@@ -1098,3 +1098,8 @@ Not done: real-device memory test; regulars using new looks.
 - Tests updated to the new pizza-only design (no sides/fryer/ice, 1 item per order, plates): pizza_plates (rewritten), pizza_combo, pizza_perfect, pizza_rush, pizza_extras, pizza_kitchen, pizza_sim, pizza_data; Taco/pace expectations updated to owner's local-progression design: menu_pace, taco, taco_sim, taco_variety.
 - To check by eye (owner): Pizza window video alignment with the new pizza_back.webp.
 
+## 2026-12-03 chore/remove-extra-decor (uncommitted)
+- Owner request: remove the "tree" (Golden plant, Lv 14 chest prize) and the unnecessary decor. Owner chose: remove perk-less decor only.
+- Removed from data/decor.json: golden_skeleton_plant, clock, bunting, runner. Lv 14 chest now gives its 350 coins only (decorId dropped). Removed dx_golden_skeleton_plant from data/assets.json and its webp. Kept all perk decor (cobweb, jack-o'-lantern, candle string, bat garland, lucky lantern, haunted portrait) so economy/perks are unchanged.
+- Tests updated: decor_perks, diner_art (22 sprites). Old saves that own a removed id are ignored by code (ownedDecor filters by existing items).
+

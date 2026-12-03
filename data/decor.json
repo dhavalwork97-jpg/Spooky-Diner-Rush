@@ -1,39 +1,6 @@
 {
   "items": [
     {
-      "id": "clock",
-      "name": "Wall clock",
-      "description": "A big friendly clock on the wall.",
-      "cost": 80,
-      "unlockLevel": 2,
-      "x": 1375,
-      "y": 45,
-      "width": 66,
-      "height": 66
-    },
-    {
-      "id": "bunting",
-      "name": "Party bunting",
-      "description": "Colorful flags over the windows.",
-      "cost": 120,
-      "unlockLevel": 3,
-      "x": 400,
-      "y": 2,
-      "width": 940,
-      "height": 40
-    },
-    {
-      "id": "runner",
-      "name": "Floor runner",
-      "description": "A cozy red runner for the dining floor.",
-      "cost": 150,
-      "unlockLevel": 4,
-      "x": 420,
-      "y": 336,
-      "width": 1000,
-      "height": 34
-    },
-    {
       "id": "cobweb",
       "name": "Cobweb",
       "description": "A friendly web in the window corner.",
@@ -127,23 +94,6 @@
       "art": "haunted_portrait",
       "perk": {
         "mod": "tips",
-        "pct": 0.02
-      },
-      "chestOnly": true
-    },
-    {
-      "id": "golden_skeleton_plant",
-      "name": "Golden plant",
-      "description": "A skeleton naps in a golden pot. A Treasure Chest prize.",
-      "cost": 0,
-      "unlockLevel": 14,
-      "x": 1132,
-      "y": 130,
-      "width": 50,
-      "height": 82,
-      "art": "golden_skeleton_plant",
-      "perk": {
-        "mod": "calm",
         "pct": 0.02
       },
       "chestOnly": true
