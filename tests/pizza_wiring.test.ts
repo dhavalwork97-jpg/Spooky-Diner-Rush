@@ -28,7 +28,7 @@ describe('pizza wiring', () => {
   it('every Pizza art file exists on disk', () => {
     const base = 'public/assets/pizza';
     const files = ['background/pizza_back.webp', 'background/pizza_front.webp', 'background/pizza_thumb.webp'];
-    for (const a of ['raw_layers', 'baked_layers', 'toppings_a', 'toppings_b', 'ingredient_icons', 'pizza_icons', 'pizza_plated', 'sides_items', 'fried_items', 'effects', 'cups_icons']) files.push(`atlases/${a}.webp`, `atlases/${a}.atlas.json`);
+    for (const a of ['raw_layers', 'baked_layers', 'toppings_a', 'toppings_b', 'ingredient_icons', 'pizza_icons', 'pizza_plated', 'pizza_prep', 'sides_items', 'fried_items', 'effects', 'cups_icons']) files.push(`atlases/${a}.webp`, `atlases/${a}.atlas.json`);
     for (const m of Object.values(sheets as Record<string, { image: string }>)) files.push(`sheets/${m.image}`);
     const missing = files.filter((f) => !existsSync(`${base}/${f}`));
     expect(missing).toEqual([]);
