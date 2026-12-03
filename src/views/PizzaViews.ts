@@ -8,7 +8,6 @@ import { defaultPizzaConfig, type DishDef, type PizzaConfig, type PizzaZone } fr
 import type { PizzaItem, PizzaKitchenState } from '../game/pizza/PizzaKitchenState';
 import sheetMeta from '../../data/pizza_sheets.json';
 import { SaveSystem } from '../systems/SaveSystem';
-import { MUSTARD } from '../art/builders';
 import { pop, shake } from '../anim/helpers';
 import type { ParticlePool } from '../anim/ParticlePool';
 import type { Ring } from './Ring';
@@ -200,7 +199,6 @@ export class PizzaViews {
   private platePics: PizzaPicture[] = [];
   // A cooked pizza hovers over its plate like the diner's served food: it bobs gently, a soft shadow stays on the plate and a glow pulses while it waits to be served.
   private plateShadow: Phaser.GameObjects.Ellipse[] = [];
-  private plateGlow: Phaser.GameObjects.Ellipse[] = [];
   private plateItem: number[] = [];
   private plateSince: number[] = [];
   private plateSize = 90;
@@ -236,7 +234,6 @@ export class PizzaViews {
     for (let i = 0; i < s.plates.length; i++) {
       this.platePics.push(new PizzaPicture(scene, plateD, DEPTH_ITEMS, 0.55));
       this.plateShadow.push(scene.add.ellipse(0, 0, plateD * 0.95, plateD * 0.3, 0x000000, 0.22).setDepth(DEPTH_ITEMS - 2).setVisible(false));
-      this.plateGlow.push(scene.add.ellipse(0, 0, plateD * 1.2, plateD * 0.66, MUSTARD, 0.2).setDepth(DEPTH_ITEMS - 1).setVisible(false));
       this.plateItem.push(-1);
       this.plateSince.push(0);
     }
@@ -384,7 +381,6 @@ export class PizzaViews {
       if (!pic || !zone || !item) {
         pic?.hide();
         this.plateShadow[i]?.setVisible(false);
-        this.plateGlow[i]?.setVisible(false);
         this.plateItem[i] = -1;
         return;
       }
@@ -397,25 +393,16 @@ export class PizzaViews {
       }
       const age = t - this.plateSince[i];
       const D = this.plateSize;
-      // Same feel as the diner's served food: it drops on with a bounce, squashes a little as it lands (110 ms), then floats and drifts up and down about 3 px on a slow sine (1.8 s per swing).
-      const land = reduce ? 1 : Math.min(1, age / 320);
-      const k = reduce ? 1 : Phaser.Math.Easing.Bounce.Out(land);
-      const bob = reduce ? 0 : -(1.5 + 1.5 * Math.sin((t / 1800 + i * 0.37) * Math.PI * 2));
-      const lift = D * 0.1;
-      pic.setPos(at.x, at.y - lift + bob - (1 - k) * D * 0.7);
+      // Pizza sits in the plate's inner area with a tiny gap: a short landing drop, a very small hover (about 2 px), one subtle contact shadow, no glow.
+      const land = reduce ? 1 : Math.min(1, age / 240);
+      const k = reduce ? 1 : Phaser.Math.Easing.Cubic.Out(land);
+      const bob = reduce ? 0 : -(0.5 + 0.5 * Math.sin((t / 1800 + i * 0.37) * Math.PI * 2));
+      const lift = D * 0.035;
+      pic.setPos(at.x, at.y + D * 0.02 - lift + bob - (1 - k) * D * 0.25);
       pic.box.setAlpha(reduce ? 1 : Math.min(1, age / 120));
       pic.show(item, 'top', item.bakedPhase);
-      const squishAge = age - 320;
-      const sq = !reduce && squishAge > 0 && squishAge < 220 ? Math.sin((squishAge / 220) * Math.PI) * 0.12 : 0;
-      pic.setSquish(1 + sq, 1 - sq);
-      // A flat contact shadow stays on the plate; it shrinks and fades a little while the pizza is lifted (like the diner's items).
-      const rise = Math.min(1, (lift - bob + (1 - k) * D * 0.7) / (D * 0.2));
-      this.plateShadow[i].setVisible(true).setPosition(at.x, at.y + D * 0.08).setScale(1 - rise * 0.3, 1).setAlpha(0.22 * (1 - rise * 0.35) * k);
-      // The glow tells how the bake went: gold while perfect, orange then red as it overcooks, none once burnt.
-      const glowColor = item.bakedPhase === 'ready' ? MUSTARD : item.bakedPhase === 'warning' ? 0xff9a3c : item.bakedPhase === 'danger' ? 0xff5a4a : null;
-      const glow = this.plateGlow[i];
-      if (glowColor === null) glow.setVisible(false);
-      else glow.setVisible(true).setPosition(at.x, at.y + D * 0.02).setFillStyle(glowColor, 1).setAlpha((reduce ? 0.24 : 0.16 + 0.14 * (0.5 + 0.5 * Math.sin((t / 600 + i) * Math.PI))) * k);
+      pic.setSquish(1, 1);
+      this.plateShadow[i].setVisible(true).setPosition(at.x, at.y + D * 0.07).setScale(1, 1).setAlpha(0.12 * k);
     });
   }
 

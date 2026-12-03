@@ -1124,3 +1124,6 @@ Not done: real-device memory test; regulars using new looks.
 1. Pizza Place: (a) table/front counter clipping fix + 4 plates fully visible; (b) plated pizza = plate inner size, centred, tiny gap, subtle shadow only, NO glow ring / beam / big float; (c) tap built pizza on a board: brick oven if a slot is free, else small oven (tapBoard fallback); (d) oven doors open/close again (door sprites were dropped in c4544eb: ovenBig/ovenSmall never created).
 2. Taco Truck (separate branch feat/taco-smooth-station): smooth the lower-left green ingredient station texture in the background image only (no layout change). Full 3D repaint needs new Gemini art - cannot be generated here.
 3. Verify in browser, tests, both builds; do not merge without approval.
+
+- DONE (feat/pizza-visual-upgrade): tapBoard small-oven fallback + tests; plated pizza now sits in plate inner area (tiny hover, subtle shadow, glow ring removed). Finding: table/front-counter 'clipping' is baked into pizza_back.webp (cabinets run off the image bottom); canvas uses Phaser FIT so nothing is cropped by code. Needs new art to change.
+- NEXT: oven door sprites (brick + small pizza oven), then Taco branch.
