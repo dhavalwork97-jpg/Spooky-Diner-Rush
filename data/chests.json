@@ -18,8 +18,7 @@
       "id": "chest_lv14",
       "level": 14,
       "title": "Big Treasure Chest!",
-      "coins": 350,
-      "decorId": "golden_skeleton_plant"
+      "coins": 350
     }
   ]
 }

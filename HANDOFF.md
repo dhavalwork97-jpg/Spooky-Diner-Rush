@@ -1101,3 +1101,8 @@ Not done: real-device memory test; regulars using new looks.
 
 ## 2026-12-03 feat/pizza-oven-tap-and-art
 - Applied patch 3/4 (tap an empty oven loads the board pizza; story card grows with text; tests/pizza_oven_tap.test.ts) and 4/4 (painted 3/4-view pizza_plated atlas for baked pizzas) on top of main 7c5f933. Both applied cleanly; typecheck, 1086 tests, both builds pass. Not yet eyeballed in a browser.
+## 2026-12-03 chore/remove-extra-decor (uncommitted)
+- Owner request: remove the "tree" (Golden plant, Lv 14 chest prize) and the unnecessary decor. Owner chose: remove perk-less decor only.
+- Removed from data/decor.json: golden_skeleton_plant, clock, bunting, runner. Lv 14 chest now gives its 350 coins only (decorId dropped). Removed dx_golden_skeleton_plant from data/assets.json and its webp. Kept all perk decor (cobweb, jack-o'-lantern, candle string, bat garland, lucky lantern, haunted portrait) so economy/perks are unchanged.
+- Tests updated: decor_perks, diner_art (22 sprites). Old saves that own a removed id are ignored by code (ownedDecor filters by existing items).
+

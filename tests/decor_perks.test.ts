@@ -10,10 +10,10 @@ const byId = (id: string) => D.find((d) => d.id === id)!;
 const base = modsFor(defaultConfig.upgrades.upgrades, {});
 
 describe('new decor (data)', () => {
-  it('four shop pieces and three chest-only pieces, 10 in all', () => {
-    expect(D).toHaveLength(10);
+  it('four shop pieces and two chest-only pieces, 6 in all', () => {
+    expect(D).toHaveLength(6);
     expect(D.filter((d) => d.art && !d.chestOnly).map((d) => [d.id, d.unlockLevel])).toEqual([['cobweb', 5], ['jack_o_lantern', 6], ['candle_string', 8], ['bat_garland', 9]]);
-    expect(D.filter((d) => d.chestOnly).map((d) => d.id)).toEqual(['lucky_lantern', 'haunted_portrait', 'golden_skeleton_plant']);
+    expect(D.filter((d) => d.chestOnly).map((d) => d.id)).toEqual(['lucky_lantern', 'haunted_portrait']);
   });
   it('shop pieces cost 150 to 400', () => {
     for (const d of D.filter((x) => x.art && !x.chestOnly)) expect(d.cost).toBeGreaterThanOrEqual(150), expect(d.cost).toBeLessThanOrEqual(400);
@@ -21,11 +21,11 @@ describe('new decor (data)', () => {
   it('passes validation', () => {
     expect(validateDecor(defaultConfig.decor)).toEqual([]);
   });
-  it('the three oldest pieces have no perk', () => {
-    for (const id of ['clock', 'bunting', 'runner']) expect(byId(id).perk).toBeUndefined();
+  it('every remaining piece has a perk (the perk-less cosmetics were removed)', () => {
+    for (const d of D) expect(d.perk).toBeDefined();
   });
-  it('every chest prize is a chest-only piece, and the chests give the three prizes in order', () => {
-    expect(defaultChests.map((c) => c.decorId)).toEqual(['lucky_lantern', 'haunted_portrait', 'golden_skeleton_plant']);
+  it('every chest prize is a chest-only piece; the Lv 14 chest gives coins only', () => {
+    expect(defaultChests.map((c) => c.decorId)).toEqual(['lucky_lantern', 'haunted_portrait', undefined]);
     expect(validateChests(defaultChests, D.filter((d) => d.chestOnly).map((d) => d.id))).toEqual([]);
   });
   it('chest-only pieces cannot be bought', () => {
@@ -67,7 +67,7 @@ describe('decor perks', () => {
   });
   it('shows perk text for the shop', () => {
     expect(perkText(byId('cobweb'))).toBe('+2% patience');
-    expect(perkText(byId('clock'))).toBe('');
+    expect(perkText({ ...byId('cobweb'), perk: undefined })).toBe('');
   });
   it('an unknown owned id is ignored (old saves)', () => {
     expect(withDecorPerks(base, D, ['gone'])).toEqual(base);

@@ -529,16 +529,6 @@
       "height": 614
     },
     {
-      "key": "dx_golden_skeleton_plant",
-      "file": "assets/diner_extras/decor/golden_skeleton_plant.webp",
-      "scale": 1,
-      "preferFallback": false,
-      "lazy": true,
-      "type": "image",
-      "width": 340,
-      "height": 559
-    },
-    {
       "key": "dx_chest_closed",
       "file": "assets/diner_extras/chest/chest_closed.webp",
       "scale": 1,
