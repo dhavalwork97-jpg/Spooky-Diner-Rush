@@ -1127,3 +1127,6 @@ Not done: real-device memory test; regulars using new looks.
 
 - DONE (feat/pizza-visual-upgrade): tapBoard small-oven fallback + tests; plated pizza now sits in plate inner area (tiny hover, subtle shadow, glow ring removed). Finding: table/front-counter 'clipping' is baked into pizza_back.webp (cabinets run off the image bottom); canvas uses Phaser FIT so nothing is cropped by code. Needs new art to change.
 - NEXT: oven door sprites (brick + small pizza oven), then Taco branch.
+
+- DONE: oven doors restored. New door-only sheets public/assets/pizza/sheets/oven_big_door.webp / oven_small_door.webp (cropped door area of each frame) laid over the painted ovens (OVEN_DOORS in PizzaViews.ts, measured on the 1679px art; NOTE data/pizza.json art.width is 1536 so station/zone coords are in that space). Small door now driven by smallPizzaOven. Closed while cooking, opens when ready/empty.
+- NEXT: Taco branch feat/taco-smooth-station.
