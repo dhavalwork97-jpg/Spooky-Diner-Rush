@@ -46,6 +46,11 @@ const PIZZA_CARD: PlayableRestaurant = {
   cost: defaultPizzaConfig.restaurant.cost,
 };
 
+/** Short teaser pinned like a sticky note on a restaurant card (display only). */
+const CARD_NOTES: Record<string, string> = {
+  [defaultTacoConfig.restaurant.id]: '\u{1F32E} Remember the recipe... or prepare for a taco disaster!',
+};
+
 /**
  * Restaurant select: one card per restaurant. Open ones can be picked, locked ones show "Lv N",
  * the Taco Truck can be bought once the Lv is reached, and not-yet-built ones show "Coming soon".
@@ -95,6 +100,8 @@ export class RestaurantSelectScene extends Phaser.Scene {
         art.fillStyle(0x3b2a24, 1).fillRoundedRect(cx - CARD_W / 2 + 14, top + 14, CARD_W - 28, 190, 12);
         this.add.text(cx, top + 110, '?', { fontFamily: FONT, fontSize: '96px', color: '#FFF4DC', stroke: '#2B1B17', strokeThickness: 8 }).setOrigin(0.5);
       }
+      const note = CARD_NOTES[c.id];
+      if (note) this.addStickyNote(cx - CARD_W / 2 + 62, top + 62, note);
       this.add.text(cx, top + 240, c.name, { fontFamily: FONT, fontSize: '32px', color: '#2B1B17' }).setOrigin(0.5);
       const status =
         c.state === 'soon' ? 'Coming soon' : c.state === 'locked' ? `Unlocks at Lv ${c.unlockLevel}` : c.state === 'buy' ? `${COIN_FORMAT.format(c.cost ?? 0)} coins` : c.current ? 'Playing now' : 'Ready';
@@ -120,6 +127,22 @@ export class RestaurantSelectScene extends Phaser.Scene {
       this.input.keyboard?.off('keydown-ESC', this.close, this);
       this.input.keyboard?.off('keydown-T', this.close, this);
     });
+  }
+
+  /** A yellow sticky note with a red pin, tilted a little, drawn in code (no art file). */
+  private addStickyNote(x: number, y: number, text: string): void {
+    const w = 128;
+    const h = 112;
+    const bg = this.add.graphics();
+    bg.fillStyle(0x000000, 0.22).fillRect(-w / 2 + 4, -h / 2 + 6, w, h);
+    bg.fillStyle(0xfbe98a, 1).fillRect(-w / 2, -h / 2, w, h);
+    bg.lineStyle(2, 0xc9b24f, 1).strokeRect(-w / 2, -h / 2, w, h);
+    const t = this.add.text(0, 6, text, { fontFamily: FONT, fontSize: '15px', color: '#2B1B17', align: 'center', wordWrap: { width: w - 16 } }).setOrigin(0.5);
+    const pin = this.add.graphics();
+    pin.fillStyle(0x000000, 0.25).fillCircle(2, -h / 2 + 8, 9);
+    pin.fillStyle(0xd62b2b, 1).fillCircle(0, -h / 2 + 5, 9);
+    pin.fillStyle(0xff8a80, 1).fillCircle(-3, -h / 2 + 2, 3);
+    this.add.container(x, y, [bg, t, pin]).setAngle(-12).setDepth(5);
   }
 
   private makeButton(x: number, y: number, label: string, w: number, h: number, color: number, onPress: () => void): void {

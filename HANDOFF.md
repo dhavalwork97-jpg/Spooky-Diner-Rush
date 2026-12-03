@@ -1106,3 +1106,6 @@ Not done: real-device memory test; regulars using new looks.
 - Removed from data/decor.json: golden_skeleton_plant, clock, bunting, runner. Lv 14 chest now gives its 350 coins only (decorId dropped). Removed dx_golden_skeleton_plant from data/assets.json and its webp. Kept all perk decor (cobweb, jack-o'-lantern, candle string, bat garland, lucky lantern, haunted portrait) so economy/perks are unchanged.
 - Tests updated: decor_perks, diner_art (22 sprites). Old saves that own a removed id are ignored by code (ownedDecor filters by existing items).
 
+
+## 2026-12-03 feat/restaurant-sticky-note
+- Restaurants screen: code-drawn yellow sticky note with red pin on the Taco Truck card (CARD_NOTES in src/scenes/RestaurantSelectScene.ts), matching the owner Gemini mock. Display only; nothing else changed. Checked in Chromium.
