@@ -1130,3 +1130,5 @@ Not done: real-device memory test; regulars using new looks.
 
 - DONE: oven doors restored. New door-only sheets public/assets/pizza/sheets/oven_big_door.webp / oven_small_door.webp (cropped door area of each frame) laid over the painted ovens (OVEN_DOORS in PizzaViews.ts, measured on the 1679px art; NOTE data/pizza.json art.width is 1536 so station/zone coords are in that space). Small door now driven by smallPizzaOven. Closed while cooking, opens when ready/empty.
 - NEXT: Taco branch feat/taco-smooth-station.
+## 2026-12-03 feat/taco-smooth-station
+- DONE: lower-left green ingredient station in public/assets/taco/background/kitchen_front.webp smoothed (green body pixels only; outlines, trays, lime tray, sauce bowl, layout untouched). No code changes. A full 3D repaint of the Taco kitchen needs new Gemini art.
