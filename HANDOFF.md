@@ -1119,3 +1119,6 @@ Not done: real-device memory test; regulars using new looks.
 - Applied patch 5/6 (round plates baked into the Pizza background, painted prep steps pizza_prep atlas, 3D toppings) and 6/6 (cooked pizzas hover over their plates: bob, shadow, ready glow, bounce-in) on top of main 9c2596a.
 - Owner change on top of 6/6: make the plated pizza feel like the Diner's served food (ItemView): bounce-in, then a 110 ms squash-and-stretch on landing (PizzaPicture.setSquish), a gentle ~3 px bob (1.8 s swing, same as the diner), a flat contact shadow that shrinks/fades while it is lifted, and the pulsing glow (gold perfect, orange/red as it overcooks). All in PizzaViews.syncPlates; reduce-motion keeps it still.
 - Checked in Chromium with ?test&debug (plated cheese pizza shows lifted with shadow and glow). Not checked on a phone.
+
+## 2026-12-03 feat/taco-smooth-station
+- DONE: lower-left green ingredient station in public/assets/taco/background/kitchen_front.webp smoothed (green body pixels only; outlines, trays, lime tray, sauce bowl, layout untouched). No code changes. A full 3D repaint of the Taco kitchen needs new Gemini art.
