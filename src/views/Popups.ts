@@ -6,13 +6,14 @@ import type { ParticlePool } from '../anim/ParticlePool';
 
 const FONT = 'Fredoka, "Baloo 2", system-ui, sans-serif';
 
-const panel = (scene: Phaser.Scene, w: number, h: number) => {
-  const g = scene.add.graphics();
+const paintPanel = (g: Phaser.GameObjects.Graphics, w: number, h: number) => {
+  g.clear();
   g.fillStyle(0x000000, 0.22).fillRoundedRect(-w / 2 + 4, -h / 2 + 8, w, h, 24);
   g.fillStyle(CREAM, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 24);
   g.lineStyle(5, INK, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 24);
   return g;
 };
+const panel = (scene: Phaser.Scene, w: number, h: number) => paintPanel(scene.add.graphics(), w, h);
 
 /** Short "invalid action" popup (1.5s, no penalty). One at a time. */
 export class Toast {
@@ -307,6 +308,7 @@ export class StoryCard {
   private titleText: Phaser.GameObjects.Text;
   private bodyText: Phaser.GameObjects.Text;
   private button: Phaser.GameObjects.Container;
+  private bg!: Phaser.GameObjects.Graphics;
   private ready = false;
   private readyTimer?: Phaser.Time.TimerEvent;
   private onClose?: () => void;
@@ -337,7 +339,8 @@ export class StoryCard {
       this.button.setScale(1);
       this.close();
     });
-    this.card = scene.add.container(w / 2, h / 2 - 10, [panel(scene, 700, 320), chef, this.titleText, this.bodyText, this.button]);
+    this.bg = panel(scene, 700, 320);
+    this.card = scene.add.container(w / 2, h / 2 - 10, [this.bg, chef, this.titleText, this.bodyText, this.button]);
     this.root = scene.add.container(0, 0, [dim, this.card]).setDepth(1450).setVisible(false);
     scene.input.keyboard?.on('keydown-ENTER', this.onKey, this);
     scene.input.keyboard?.on('keydown-SPACE', this.onKey, this);
@@ -348,6 +351,7 @@ export class StoryCard {
     this.onClose = onClose;
     this.titleText.setText(card.title);
     this.bodyText.setText(card.text);
+    this.layoutCard();
     this.ready = false;
     this.readyTimer?.remove();
     this.readyTimer = this.scene.time.delayedCall(STORY_INPUT_DELAY_MS, () => (this.ready = true));
@@ -360,6 +364,17 @@ export class StoryCard {
       this.scene.tweens.add({ targets: this.root, alpha: 1, duration: 220, onComplete: () => this.root.setAlpha(1) });
       this.scene.tweens.add({ targets: this.card, scale: 1, duration: 280, ease: 'Back.Out', onComplete: () => this.card.setScale(1) });
     }
+  }
+
+  /** The card grows with its text (long recipe cards used to spill out of the panel and under the button); short text keeps the original 320 px card. */
+  private layoutCard(): void {
+    const th = this.bodyText.height;
+    const H = Math.max(320, Math.round(th + 176));
+    const top = -H / 2;
+    paintPanel(this.bg, 700, H);
+    this.titleText.setY(H === 320 ? -118 : top + 42);
+    this.bodyText.setY(H === 320 ? -80 : top + 80);
+    this.button.setY(H === 320 ? 112 : top + 80 + th + 44);
   }
 
   private onKey(): void {

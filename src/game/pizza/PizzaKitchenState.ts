@@ -743,15 +743,27 @@ export class PizzaKitchenState {
   tapOven(slot: number): boolean {
     if (this.closed) return false;
     const o = this.ovens[slot];
-    if (!o) return false;
+    if (!o) {
+      // An empty slot takes the next pizza straight from a board, so tapping the oven is enough (no need to tap the board first).
+      const board = this.boardReadyForOven();
+      return board >= 0 ? this.sendToOven(board, slot) : false;
+    }
     return this.collectPizzaFromOven(o, 'brick', slot);
+  }
+
+  /** The board whose pizza should go into an oven the player just tapped: a finished one, else the first one still being built (which is finished on the way). -1 if none. */
+  private boardReadyForOven(): number {
+    const built = this.boards.findIndex((b) => b.item?.status === 'built');
+    if (built >= 0) return built;
+    const building = this.boards.findIndex((b) => b.item?.status === 'building');
+    return building >= 0 && this.finishPizza(building) ? building : -1;
   }
 
   /** Tap the small pizza oven to move its cooked pizza to an empty plate. */
   tapSmallPizzaOven(): boolean {
     if (this.closed) return false;
     if (!this.smallPizzaOven) {
-      const board = this.boards.findIndex((b) => b.item?.status === 'built');
+      const board = this.boardReadyForOven();
       if (board < 0) return false;
       return this.sendToSmallPizzaOven(board);
     }

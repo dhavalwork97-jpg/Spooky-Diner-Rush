@@ -1098,3 +1098,6 @@ Not done: real-device memory test; regulars using new looks.
 - Tests updated to the new pizza-only design (no sides/fryer/ice, 1 item per order, plates): pizza_plates (rewritten), pizza_combo, pizza_perfect, pizza_rush, pizza_extras, pizza_kitchen, pizza_sim, pizza_data; Taco/pace expectations updated to owner's local-progression design: menu_pace, taco, taco_sim, taco_variety.
 - To check by eye (owner): Pizza window video alignment with the new pizza_back.webp.
 
+
+## 2026-12-03 feat/pizza-oven-tap-and-art
+- Applied patch 3/4 (tap an empty oven loads the board pizza; story card grows with text; tests/pizza_oven_tap.test.ts) and 4/4 (painted 3/4-view pizza_plated atlas for baked pizzas) on top of main 7c5f933. Both applied cleanly; typecheck, 1086 tests, both builds pass. Not yet eyeballed in a browser.

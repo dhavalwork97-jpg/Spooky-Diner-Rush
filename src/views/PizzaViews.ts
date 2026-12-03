@@ -30,7 +30,10 @@ interface SheetMeta {
 }
 const SHEETS = sheetMeta as unknown as Record<string, SheetMeta>;
 
-const ATLASES = ['raw_layers', 'baked_layers', 'toppings_a', 'toppings_b', 'ingredient_icons', 'pizza_icons', 'sides_items', 'fried_items', 'effects', 'cups_icons'] as const;
+const ATLASES = ['raw_layers', 'baked_layers', 'toppings_a', 'toppings_b', 'ingredient_icons', 'pizza_icons', 'pizza_plated', 'sides_items', 'fried_items', 'effects', 'cups_icons'] as const;
+/** pizza_plated frames: a 3/4-view pizza (body ellipse 618 x 420 in a 718 x 520 frame that also holds its soft shadow). */
+const PLATED_PAD = 718 / 618;
+const PLATED_BODY_RATIO = 420 / 618;
 export const atlasKey = (name: string): string => `pz_${name}`;
 export const sheetKey = (name: string): string => `pz_sheet_${name}`;
 
@@ -116,7 +119,16 @@ class PizzaPicture {
     // A baked pizza lying on a board or plate: the finished dish picture (the same art as the order bubbles), not tinted raw layers.
     const baked = mode === 'top' && phase !== null;
     const dishId = item.dish && !isCustomId(item.dish) ? item.dish : null;
-    const bakedIcon = baked ? add(atlasKey('pizza_icons'), dishId ? dishId.replace(/_pizza$/, '') : cheese === 'white' ? 'white' : 'cheese', D, true) : null;
+    const dishFrame = dishId ? dishId.replace(/_pizza$/, '') : cheese === 'white' ? 'white' : 'cheese';
+    let bakedIcon: Phaser.GameObjects.Image | null = null;
+    if (baked) {
+      // The painted 3/4-view pizza; the container's squash is relative to a round pizza, so stretch the picture back up by its own body ratio.
+      const plated = add(atlasKey('pizza_plated'), dishFrame, D * PLATED_PAD, true);
+      if (plated) {
+        plated.setScale(plated.scaleX, plated.scaleX / PLATED_BODY_RATIO);
+        bakedIcon = plated;
+      } else bakedIcon = add(atlasKey('pizza_icons'), dishFrame, D, true);
+    }
     if (bakedIcon) {
       // The picture already shows the dish's toppings; a build-your-own pizza gets its chosen toppings scattered over a plain base below.
     } else if (mode === 'oven') {
