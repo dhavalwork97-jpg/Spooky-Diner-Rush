@@ -4,12 +4,22 @@ import { DECOR_PERK_CAP, buyDecor, canBuyDecor, perkText, perkTotals, withDecorP
 import { validateDecor } from '../src/data/validate';
 import { defaultChests, validateChests } from '../src/game/chests';
 import { modsFor } from '../src/game/shop';
+import fixture from './fixtures/decor_items.json';
 
-const D = defaultConfig.decor.items;
+/** The diner ships with no decor now; the perk rules are tested on the six pieces that used to ship. */
+const D = fixture.items as unknown as DecorDef[];
 const byId = (id: string) => D.find((d) => d.id === id)!;
 const base = modsFor(defaultConfig.upgrades.upgrades, {});
 
-describe('new decor (data)', () => {
+describe('decor data', () => {
+  it('the diner ships with no decor and no chest gives a decor piece', () => {
+    expect(defaultConfig.decor.items).toEqual([]);
+    expect(defaultChests.every((c) => c.decorId === undefined)).toBe(true);
+    expect(validateChests(defaultChests, [])).toEqual([]);
+  });
+});
+
+describe('sample decor (kept to test the rules)', () => {
   it('four shop pieces and two chest-only pieces, 6 in all', () => {
     expect(D).toHaveLength(6);
     expect(D.filter((d) => d.art && !d.chestOnly).map((d) => [d.id, d.unlockLevel])).toEqual([['cobweb', 5], ['jack_o_lantern', 6], ['candle_string', 8], ['bat_garland', 9]]);
@@ -24,9 +34,8 @@ describe('new decor (data)', () => {
   it('every remaining piece has a perk (the perk-less cosmetics were removed)', () => {
     for (const d of D) expect(d.perk).toBeDefined();
   });
-  it('every chest prize is a chest-only piece; the Lv 14 chest gives coins only', () => {
-    expect(defaultChests.map((c) => c.decorId)).toEqual(['lucky_lantern', 'haunted_portrait', undefined]);
-    expect(validateChests(defaultChests, D.filter((d) => d.chestOnly).map((d) => d.id))).toEqual([]);
+  it('a chest prize must be a chest-only piece', () => {
+    expect(validateChests([{ id: 'c', level: 5, title: 'Chest', coins: 10, decorId: 'lucky_lantern' }], D.filter((d) => d.chestOnly).map((d) => d.id))).toEqual([]);
   });
   it('chest-only pieces cannot be bought', () => {
     expect(canBuyDecor(D, [], 'lucky_lantern', 99, 99999)).toEqual({ ok: false, reason: 'unknown' });

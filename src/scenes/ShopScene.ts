@@ -132,7 +132,7 @@ export class ShopScene extends Phaser.Scene {
     this.coinText.setText(String(s.coins));
 
     // The truck has no Decor tab (decor belongs to the diner's walls), just its upgrades.
-    (this.taco || this.pizza ? (['upgrades', 'choices'] as const) : (['upgrades', 'decor', 'choices'] as const)).forEach((t, i) => {
+    (this.taco || this.pizza || s.cfg.decor.items.length === 0 ? (['upgrades', 'choices'] as const) : (['upgrades', 'decor', 'choices'] as const)).forEach((t, i) => {
       const on = this.tab === t;
       const label = t === 'upgrades' ? 'Upgrades' : t === 'decor' ? 'Decor' : 'Choices';
       this.rows.push(this.makeButton(x0 + 280 + i * 146, 52, label, 140, 60, on ? ORANGE : 0x9aa7b5, () => {

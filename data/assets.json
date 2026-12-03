@@ -469,66 +469,6 @@
       "lazy": false
     },
     {
-      "key": "dx_cobweb",
-      "file": "assets/diner_extras/decor/cobweb.webp",
-      "scale": 1,
-      "preferFallback": false,
-      "lazy": true,
-      "type": "image",
-      "width": 347,
-      "height": 324
-    },
-    {
-      "key": "dx_jack_o_lantern",
-      "file": "assets/diner_extras/decor/jack_o_lantern.webp",
-      "scale": 1,
-      "preferFallback": false,
-      "lazy": true,
-      "type": "image",
-      "width": 241,
-      "height": 231
-    },
-    {
-      "key": "dx_candle_string",
-      "file": "assets/diner_extras/decor/candle_string.webp",
-      "scale": 1,
-      "preferFallback": false,
-      "lazy": true,
-      "type": "image",
-      "width": 692,
-      "height": 223
-    },
-    {
-      "key": "dx_bat_garland",
-      "file": "assets/diner_extras/decor/bat_garland.webp",
-      "scale": 1,
-      "preferFallback": false,
-      "lazy": true,
-      "type": "image",
-      "width": 651,
-      "height": 230
-    },
-    {
-      "key": "dx_lucky_lantern",
-      "file": "assets/diner_extras/decor/lucky_lantern.webp",
-      "scale": 1,
-      "preferFallback": false,
-      "lazy": true,
-      "type": "image",
-      "width": 314,
-      "height": 614
-    },
-    {
-      "key": "dx_haunted_portrait",
-      "file": "assets/diner_extras/decor/haunted_portrait.webp",
-      "scale": 1,
-      "preferFallback": false,
-      "lazy": true,
-      "type": "image",
-      "width": 470,
-      "height": 614
-    },
-    {
       "key": "dx_chest_closed",
       "file": "assets/diner_extras/chest/chest_closed.webp",
       "scale": 1,

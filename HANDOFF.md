@@ -1109,3 +1109,8 @@ Not done: real-device memory test; regulars using new looks.
 
 ## 2026-12-03 feat/restaurant-sticky-note
 - Restaurants screen: code-drawn yellow sticky note with red pin on the Taco Truck card (CARD_NOTES in src/scenes/RestaurantSelectScene.ts), matching the owner Gemini mock. Display only; nothing else changed. Checked in Chromium.
+
+## 2026-12-03 chore/remove-all-decor
+- Owner: remove decor from the Spooky Diner (after the perk-less pieces went, the remaining 6 perk pieces too). data/decor.json items now []; Shop hides the Decor tab when there is none; no chest gives decor (coins only); removed the 6 dx decor assets + webp (diner extras sprites 22 -> 16). The decor rules/code and old saves stay (old decor ids ignored). Decor +2
+## 2026-12-03 chore/remove-all-decor
+- Owner: remove decor from the Spooky Diner (after the perk-less pieces went, the remaining 6 perk pieces too). data/decor.json items now []; Shop hides the Decor tab when there is none; no chest gives decor (coins only); removed the 6 dx decor assets + webp (diner extras sprites 22 -> 16). Decor rules/code and old saves stay (old decor ids are ignored). The +2% decor perks are gone, so no decor bonus remains. validateDecor now allows an empty list. Tests: decor/decor_perks use tests/fixtures/decor_items.json (the old 6 pieces) to keep covering the rules.

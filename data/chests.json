@@ -4,15 +4,13 @@
       "id": "chest_lv5",
       "level": 5,
       "title": "Treasure Chest!",
-      "coins": 100,
-      "decorId": "lucky_lantern"
+      "coins": 100
     },
     {
       "id": "chest_lv10",
       "level": 10,
       "title": "Treasure Chest!",
-      "coins": 200,
-      "decorId": "haunted_portrait"
+      "coins": 200
     },
     {
       "id": "chest_lv14",
