@@ -425,16 +425,21 @@ export class PizzaViews {
       }
       const age = t - this.plateSince[i];
       const D = this.plateSize;
-      // Pizza sits in the plate's inner area with a tiny gap: a short landing drop, a very small hover (about 2 px), one subtle contact shadow, no glow.
+      // Floats like the diner's served food (ItemView.markReady): a little landing bounce, then a gentle 3 px bob on a ~1.8 s cycle while it waits.
+      // The pizza stays over the plate's inner area; the contact shadow stays on the plate and tightens as the pizza rises. No glow ring.
       const land = reduce ? 1 : Math.min(1, age / 240);
       const k = reduce ? 1 : Phaser.Math.Easing.Cubic.Out(land);
-      const bob = reduce ? 0 : -(0.5 + 0.5 * Math.sin((t / 1800 + i * 0.37) * Math.PI * 2));
-      const lift = D * 0.035;
-      pic.setPos(at.x, at.y + D * 0.02 - lift + bob - (1 - k) * D * 0.25);
+      const wave = reduce ? 0.5 : 0.5 - 0.5 * Math.cos(((t + i * 330) / 1800) * Math.PI * 2); // 0..1, each plate out of step
+      const bob = -3 * wave;
+      const bounce = reduce || age > 300 ? 0 : -8 * Math.sin(Math.min(1, age / 300) * Math.PI);
+      const lift = D * 0.05;
+      const rise = lift - bob - bounce; // px above the resting spot
+      pic.setPos(at.x, at.y + D * 0.02 - rise - (1 - k) * D * 0.25);
       pic.box.setAlpha(reduce ? 1 : Math.min(1, age / 120));
       pic.show(item, 'top', item.bakedPhase);
       pic.setSquish(1, 1);
-      this.plateShadow[i].setVisible(true).setPosition(at.x, at.y + D * 0.07).setScale(1, 1).setAlpha(0.12 * k);
+      const sh = 1 - Math.min(0.12, Math.max(0, rise - lift) * 0.02 + 0.0); // a higher pizza casts a slightly smaller, lighter shadow
+      this.plateShadow[i].setVisible(true).setPosition(at.x, at.y + D * 0.07).setScale(sh, sh).setAlpha(0.18 * k * (1 - Math.max(0, rise - lift) * 0.03));
     });
   }
 
