@@ -18,6 +18,11 @@ export class WindowVideo {
 
   constructor(private readonly scene: Phaser.Scene, bg: BackgroundPlacement, reduced: boolean, private readonly cfg: WindowVideoConfig) {
     const r = cfg.rect;
+    // Static window: the art's own painted scene shows through the hole in the front layer.
+    if (cfg.animated === false) {
+      this.area = { x: 0, y: 0, width: 0, height: 0 };
+      return;
+    }
     this.area = { x: bg.x + r.x * bg.width, y: bg.y + r.y * bg.height, width: r.width * bg.width, height: r.height * bg.height };
     const a = this.area;
     scene.add.image(a.x, a.y, cfg.stillKey).setOrigin(0, 0).setDisplaySize(a.width, a.height).setDepth(STILL_DEPTH).setName(cfg.stillKey);

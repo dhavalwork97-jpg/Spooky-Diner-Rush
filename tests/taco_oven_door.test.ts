@@ -49,7 +49,7 @@ describe('doorFrame', () => {
 describe('oven placement on the kitchen art', () => {
   const art = defaultTacoConfig.art;
   const heightFrac = (OVEN_DOOR_BOX.w * art.width * 242) / 258 / art.height;
-  const painted = { left: 1038 / art.width, right: 1483 / art.width, top: 1041 / art.height, bottom: 1454 / art.height }; // measured casing of the painted oven
+  const painted = { left: 960 / art.width, right: 1495 / art.width, top: 975 / art.height, bottom: 1430 / art.height }; // measured casing of the painted oven
   const ovenZones = defaultTacoConfig.zones.filter((z) => z.action === 'oven');
 
   it('the door sits inside the picture and covers the painted oven casing (it used to run past the bottom edge)', () => {

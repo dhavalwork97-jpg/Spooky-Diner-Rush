@@ -101,7 +101,7 @@ export class PizzaScene extends Phaser.Scene {
     const a = defaultPizzaConfig.art;
     this.load.image('pizza_back', `${a.folder}/${a.back}.webp`);
     this.load.image('pizza_front', `${a.folder}/${a.front}.webp`);
-    this.load.image(PIZZA_WINDOW.stillKey, PIZZA_WINDOW.stillFile);
+    if (PIZZA_WINDOW.animated !== false) this.load.image(PIZZA_WINDOW.stillKey, PIZZA_WINDOW.stillFile);
     loadPizzaArt(this);
     this.load.on('loaderror', (file: Phaser.Loader.File) => console.error(`Missing asset: ${file.key} (${file.url})`));
   }

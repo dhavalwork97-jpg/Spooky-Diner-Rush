@@ -1132,3 +1132,9 @@ Not done: real-device memory test; regulars using new looks.
 - NEXT: Taco branch feat/taco-smooth-station.
 ## 2026-12-03 feat/taco-smooth-station
 - DONE: lower-left green ingredient station in public/assets/taco/background/kitchen_front.webp smoothed (green body pixels only; outlines, trays, lime tray, sauce bowl, layout untouched). No code changes. A full 3D repaint of the Taco kitchen needs new Gemini art.
+
+## 2026-12-03 IN PROGRESS feat/new-3d-kitchens (plan, written before editing)
+User supplied new Gemini art for Pizza + Taco (2752x1536). Plan: (1) save as new webp backgrounds (front = art with window glass cut out so customers show; back = art with window scene); remove Gemini sparkle watermark (bottom-right); (2) update window video/still rects to the new window openings; (3) re-align tap zones (data/pizza.json, data/taco.json) and the oven door boxes to the new art; (4) browser check at 1500x835 both restaurants; tests + both builds; push, no merge without approval.
+
+- DONE feat/new-3d-kitchens: new Gemini art in for Pizza (pizza_back/front/thumb) and Taco (kitchen_street_back/front/thumb), 2752x1536. Front layers have the window glass cut out; window is now the static painted scene (WindowVideoConfig.animated=false; old window loop/still files unused). Gemini sparkle watermark removed; painted pans + serving-counter plates (Taco) and painted patience bars (Pizza) removed from the art because the game draws those. Zones re-aligned in data/pizza.json (boards, plates, oven slots) and data/taco.json (griddle, pans, tortillas, toppings, steam, pass slots, cups, bin, oven slots, haunted moon/pumpkins/mansion windows). Pizza door boxes and Taco OVEN_DOOR_BOX refit. Test tweaks: moon x bound, taco oven painted casing numbers.
+- NOT DONE: Taco stove top is a flat dark fill where painted pans were (empty-burner art would be better, re-run in Gemini); window animation loop removed (needs a new video to match art).

@@ -2,6 +2,8 @@
 export interface WindowVideoConfig {
   /** The glass box as fractions of the art. The video is stretched over it; the front layer hides anything outside the glass. */
   readonly rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+  /** False when the art's own painted window is used as it is (no still, no video). Defaults to true. */
+  readonly animated?: boolean;
   readonly stillKey: string;
   readonly stillFile: string;
   readonly videoKey: string;

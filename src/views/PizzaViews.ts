@@ -80,11 +80,11 @@ const TINT: Record<string, number> = { cooking: 0xe9e1d2, ready: 0xffffff, warni
 const TOP_FRAMES_A = new Set(['pepperoni', 'mushroom', 'olive', 'bell_pepper', 'red_onion', 'jalapeno']);
 const DEPTH_OVEN = 22;
 type DoorBox = { sheet: string; x: number; y: number; w: number; crop: { x: number; y: number; w: number; h: number } };
-/** Where each oven door sits over the painted oven mouth (1679x937 background px) and which part of its sheet frame is the door. */
-const DOOR_ART_W = 1679; // the door boxes below were measured on the 1679-px-wide background image
+/** Where each oven door sits over the painted oven mouth (2752x1536 background px) and which part of its sheet frame is the door. */
+const DOOR_ART_W = 2752; // the door boxes below were measured on the 2752-px-wide background image
 const OVEN_DOORS: { big: DoorBox; small: DoorBox } = {
-  big: { sheet: 'oven_big', x: 1208, y: 372, w: 268, crop: { x: 54, y: 66, w: 182, h: 114 } },
-  small: { sheet: 'oven_small', x: 1518, y: 440, w: 134, crop: { x: 36, y: 45, w: 147, h: 105 } },
+  big: { sheet: 'oven_big', x: 1995, y: 563, w: 407, crop: { x: 54, y: 66, w: 182, h: 114 } },
+  small: { sheet: 'oven_small', x: 2494, y: 675, w: 205, crop: { x: 36, y: 45, w: 147, h: 105 } },
 };
 const DEPTH_ITEMS = 26;
 /** Length of the dough-rolling crossfade. */

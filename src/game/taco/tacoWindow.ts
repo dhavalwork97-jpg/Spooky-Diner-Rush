@@ -7,7 +7,8 @@ import type { WindowVideoConfig } from '../windowVideoConfig';
  * so reduced motion, a slow network or a failed video all show the same scene, and the tap pumpkins and combo lights stay on their art.
  */
 export const TACO_WINDOW: WindowVideoConfig = {
-  rect: { x: 0.245, y: 0.0652, width: 0.583, height: 0.3175 },
+  rect: { x: 0.233, y: 0.0695, width: 0.557, height: 0.309 },
+  animated: false,
   stillKey: 'taco_window_still',
   stillFile: 'assets/taco/window/window_still.webp',
   videoKey: 'taco_window_loop',

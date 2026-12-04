@@ -6,7 +6,8 @@ import type { WindowVideoConfig } from '../windowVideoConfig';
  * (from 5% to 64% down the frame), so it needs no more pixels than that. The still is the same band as one picture and is always drawn first.
  */
 export const PIZZA_WINDOW: WindowVideoConfig = {
-  rect: { x: 0.156, y: 0.12, width: 0.487, height: 0.29 },
+  rect: { x: 0.1572, y: 0.0786, width: 0.49, height: 0.318 },
+  animated: false,
   stillKey: 'pizza_window_still',
   stillFile: 'assets/pizza/window/window_still.webp',
   videoKey: 'pizza_window_loop',

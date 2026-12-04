@@ -130,7 +130,7 @@ export class TacoScene extends Phaser.Scene {
     const a = defaultTacoConfig.art;
     this.load.image('taco_back', `${a.folder}/${a.back}.webp`);
     this.load.image('taco_front', `${a.folder}/${a.front}.webp`);
-    this.load.image(TACO_WINDOW.stillKey, TACO_WINDOW.stillFile);
+    if (TACO_WINDOW.animated !== false) this.load.image(TACO_WINDOW.stillKey, TACO_WINDOW.stillFile);
     loadTacoArt(this, defaultTacoConfig);
     this.load.on('loaderror', (file: Phaser.Loader.File) => console.error(`Missing asset: ${file.key} (${file.url})`));
   }
