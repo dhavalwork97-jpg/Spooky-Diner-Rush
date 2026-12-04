@@ -257,6 +257,16 @@
       "lazy": false
     },
     {
+      "key": "chef_card",
+      "type": "image",
+      "file": "assets/art/chef_card.webp",
+      "scale": 1,
+      "width": 480,
+      "height": 499,
+      "preferFallback": false,
+      "lazy": false
+    },
+    {
       "key": "logo_chef_rush",
       "type": "image",
       "file": "assets/art/logo_chef_rush.webp",
