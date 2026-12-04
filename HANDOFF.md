@@ -1140,3 +1140,6 @@ User supplied new Gemini art for Pizza + Taco (2752x1536). Plan: (1) save as new
 - NOT DONE: Taco stove top is a flat dark fill where painted pans were (empty-burner art would be better, re-run in Gemini); window animation loop removed (needs a new video to match art).
 
 - DONE: plated pizza enlarged to match the approved mockup (body ~90% of plate width: plateD = zone width*0.86, picture squash 0.5 to match the flatter plates in the new art). Checked with all four plates full: centred, no overlap, plate rim visible, subtle shadow.
+
+## 2026-12-04 IN PROGRESS feat/new-3d-kitchens (plan, written before editing)
+User supplied two patches: window-videos.patch (new window loops + ambience audio + windowVideo changes) and pizza-3d-plated-sheet.patch (plated pizzas from the owner's 3D sheet + float tuning). The second replaces my uncommitted plated-atlas rebuild (public/assets/pizza/atlases/pizza_plated.webp + tools/make_plated_from_sheet.py), so I drop mine and apply the patches instead. Steps: (1) git apply --check both against this branch; (2) apply plated-sheet patch, fix conflicts with my 0.86/0.5 plate sizing in PizzaViews.ts; (3) apply window-videos patch, reconcile with my animated:false flag + new window rects; (4) tests, both builds, browser check, push. No merge to main without approval.
