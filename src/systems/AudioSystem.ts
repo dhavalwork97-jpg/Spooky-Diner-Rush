@@ -240,12 +240,12 @@ export class AudioSystem {
     this.ambience = null;
   }
 
-  /** One rolling thunder clap (about 5 s). Silent until the clip has loaded; the first call only starts the download. */
-  playThunder(): void {
+  /** One rolling thunder clap (about 5 s; a restaurant can pass its own clip). Silent until the clip has loaded; the first call only starts the download. */
+  playThunder(name = 'thunder'): void {
     if (!this.ctx || !this.sfxGain) return;
-    const buf = this.clips.get('thunder');
+    const buf = this.clips.get(name);
     if (!buf) {
-      void this.clip('thunder');
+      void this.clip(name);
       return;
     }
     const src = this.ctx.createBufferSource();
@@ -262,8 +262,8 @@ export class AudioSystem {
   }
 
   /** Start downloading the thunder early so the first storm is not silent. */
-  preloadThunder(): void {
-    if (this.ctx) void this.clip('thunder');
+  preloadThunder(name = 'thunder'): void {
+    if (this.ctx) void this.clip(name);
   }
 
   pauseAll(): void {

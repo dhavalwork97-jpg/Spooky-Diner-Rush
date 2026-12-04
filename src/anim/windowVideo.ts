@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import type { WindowVideoConfig } from '../game/windowVideoConfig';
 import type { BackgroundPlacement } from '../kitchen/zones';
+import { audio } from '../systems/AudioSystem';
 import { fitVideo } from './videoFit';
+import { FLASH_THUNDER_DELAY, flashCrossed, nextStormDelay } from './roomFxMath';
 
 /** Depths: the old back layer is 0; the still 0.8 and the video 0.9 cover its window; haunted glows (2), customers (10) and the front frame (20) stay above. */
 const STILL_DEPTH = 0.8;
@@ -14,6 +16,11 @@ const VIDEO_DEPTH = 0.9;
 export class WindowVideo {
   private video?: Phaser.GameObjects.Video;
   private dead = false;
+  private thunderDue = false;
+  private firstThunder = true;
+  private lastTime = 0;
+  private thunderTimer?: Phaser.Time.TimerEvent;
+  private watchTimer?: Phaser.Time.TimerEvent;
   private readonly area: { x: number; y: number; width: number; height: number };
 
   constructor(private readonly scene: Phaser.Scene, bg: BackgroundPlacement, reduced: boolean, private readonly cfg: WindowVideoConfig) {
@@ -42,6 +49,45 @@ export class WindowVideo {
     v.setMute(true);
     v.play(true);
     this.video = v;
+    this.startThunder();
+  }
+
+  /**
+   * Thunder is occasional, not part of the loop: after a random wait (the Diner's storm gap) the next lightning flash the video shows
+   * is followed by a thunder roll, then the wait starts again. ?storm in the address bar makes it come every 8 seconds, for testing.
+   */
+  private startThunder(): void {
+    const t = this.cfg.thunder;
+    if (!t || this.dead) return;
+    audio.preloadThunder(t.clip);
+    this.scheduleThunder();
+    this.watchTimer = this.scene.time.addEvent({ delay: 100, loop: true, callback: () => this.watchFlashes() });
+  }
+
+  private scheduleThunder(): void {
+    if (this.dead) return;
+    const test = new URLSearchParams(location.search).has('storm');
+    const wait = test ? 8 : nextStormDelay(Math.random(), this.firstThunder);
+    this.thunderTimer?.remove();
+    this.thunderTimer = this.scene.time.delayedCall(wait * 1000, () => {
+      this.thunderDue = true;
+    });
+  }
+
+  private watchFlashes(): void {
+    const t = this.cfg.thunder;
+    const el = this.video?.video;
+    if (!t || !el || this.dead) return;
+    const now = el.currentTime;
+    const flash = flashCrossed(this.lastTime, now, t.flashes);
+    this.lastTime = now;
+    if (flash === null || !this.thunderDue || el.paused) return;
+    this.thunderDue = false;
+    this.firstThunder = false;
+    this.scene.time.delayedCall(FLASH_THUNDER_DELAY * 1000, () => {
+      if (!this.dead) audio.playThunder(t.clip);
+    });
+    this.scheduleThunder();
   }
 
   private onHidden(): void {
@@ -54,6 +100,8 @@ export class WindowVideo {
 
   destroy(): void {
     this.dead = true;
+    this.thunderTimer?.remove();
+    this.watchTimer?.remove();
     this.scene.game.events.off(Phaser.Core.Events.HIDDEN, this.onHidden, this);
     this.scene.game.events.off(Phaser.Core.Events.VISIBLE, this.onVisible, this);
     this.video?.destroy();

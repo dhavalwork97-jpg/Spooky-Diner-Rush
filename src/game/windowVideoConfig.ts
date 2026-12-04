@@ -10,4 +10,7 @@ export interface WindowVideoConfig {
   readonly videoFiles: readonly string[];
   /** Name of the ambient sound in assets/audio (without extension). */
   readonly ambience: string;
+  /** Optional occasional thunder: the clip name in assets/audio, and the seconds into the loop when a lightning flash starts. A thunder roll is
+   *  played after one of those flashes, now and then (the same random gap as the Diner's storms), never on every pass of the loop. */
+  readonly thunder?: { readonly clip: string; readonly flashes: readonly number[] };
 }

@@ -25,3 +25,18 @@ export function nextStormDelay(rand: number, first: boolean): number {
 export function stormAllowed(s: { ready: boolean; paused: boolean; reduced: boolean; hidden: boolean }): boolean {
   return s.ready && !s.paused && !s.reduced && !s.hidden;
 }
+
+/** Seconds after a lightning flash that its thunder starts. */
+export const FLASH_THUNDER_DELAY = 0.4;
+
+/**
+ * The first flash the video passed between two readings of its clock (`prev` to `cur`, seconds into the loop), or null. When `cur` is
+ * smaller than `prev` the loop has wrapped, so the end of the clip and then its start are checked.
+ */
+export function flashCrossed(prev: number, cur: number, flashes: readonly number[]): number | null {
+  const wrapped = cur < prev;
+  for (const f of [...flashes].sort((a, b) => a - b)) {
+    if (wrapped ? f > prev || f <= cur : f > prev && f <= cur) return f;
+  }
+  return null;
+}
