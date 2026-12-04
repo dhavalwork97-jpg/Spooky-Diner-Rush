@@ -110,7 +110,7 @@ class PizzaPicture {
     this.sig = '';
   }
   show(item: PizzaItem, mode: 'top' | 'oven', phase: CookPhase | null): void {
-    const sig = `${item.id}|${item.placed.join(',')}|${mode}|${phase}`;
+    const sig = `${item.id}|${item.dish ?? ""}|${item.placed.join(',')}|${mode}|${phase}`;
     this.box.setVisible(true);
     if (sig === this.sig) return;
     this.sig = sig;

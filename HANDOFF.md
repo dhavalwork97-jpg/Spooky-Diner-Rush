@@ -1154,3 +1154,9 @@ User supplied two patches: window-videos.patch (new window loops + ambience audi
 ## Window-videos patch applied (2026-12-04)
 - Applied 52e86c39-window-videos.patch: new window loops/stills, pizza+taco ambience and thunder, roomFxMath/windowVideo/AudioSystem. It removed my temporary `animated:false` flags, so windows are animated again. tsc, vitest (1093) and both builds pass.
 - Not yet checked on a real phone or in CrazyGames.
+
+## Remaining items pass (2026-12-04)
+- Plates redraw when the dish changes (dish added to PizzaPicture signature). Order-bubble icons rebuilt from the 3D plated art (tools/make_pizza_icons_from_plated.py).
+- New audio files checked: decode fine, not silent. Real listening still to do on a device.
+- NOT done, needs new art from the owner: Taco stove (flat dark fill) and Taco oven door (old video sheet; position already fitted).
+- Next: merge feat/new-3d-kitchens into main (owner approved 12:08).
