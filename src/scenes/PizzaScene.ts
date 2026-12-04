@@ -31,6 +31,8 @@ import { unlockedDishes } from '../game/pizza/pizzaConfig';
 import { Ring } from '../views/Ring';
 import { MenuButtons, type MenuKind } from '../views/MenuButtons';
 import { MuteButton } from '../views/MuteButton';
+import { OrderNote } from '../views/OrderNote';
+import { dishOrderNote } from '../game/orderNote';
 import { EventBanner, LevelUpCard, Overlay, StoryCard, Toast } from '../views/Popups';
 import { TacoTutorialView } from '../views/TacoTutorialView';
 import { ParticlePool } from '../anim/ParticlePool';
@@ -69,6 +71,7 @@ export class PizzaScene extends Phaser.Scene {
   private goalToasts: string[] = [];
   private fx!: ParticlePool;
   private hud!: Hud;
+  private orderNote!: OrderNote;
   private toast!: Toast;
   private banner!: EventBanner;
   private levelUpCard!: LevelUpCard;
@@ -158,6 +161,7 @@ export class PizzaScene extends Phaser.Scene {
     this.overlay = new Overlay(this, LOGICAL_WIDTH, LOGICAL_HEIGHT);
     this.storyCard = new StoryCard(this, LOGICAL_WIDTH, LOGICAL_HEIGHT);
     new MuteButton(this);
+    this.orderNote = new OrderNote(this, 95, 540, () => dishOrderNote(this.state));
     this.menuButtons = new MenuButtons(this, (k: MenuKind) => this.openPanel(k === 'shop' ? 'Shop' : k === 'book' ? 'RecipeBook' : 'RestaurantSelect'), this.state.menuStep > SaveSystem.data.pizzaBookSeenStep);
     this.tutorial = new TacoTutorialView(this, LOGICAL_WIDTH, LOGICAL_HEIGHT, () => (this.lesson ? this.endLesson(false) : this.finishTutorial('Tutorial skipped. The Recipe Book shows every recipe.')));
     if (debug && !q.has('nozones')) this.drawZones();
@@ -214,6 +218,7 @@ export class PizzaScene extends Phaser.Scene {
     this.tickets.sync();
     this.followDrag(real);
     this.hud.update(this.state, real);
+    this.orderNote.update();
     this.updateGoals(real);
     this.dailyPlate.update(DailyGoalSystem.progress(), { dtMs: real * 1000, claimed: DailyGoalSystem.claimed, blocked: this.lessonBlocked() || this.tutorialOn });
     if (this.state.event) this.banner.update(this.state.event.remaining);
@@ -905,6 +910,8 @@ export class PizzaScene extends Phaser.Scene {
         return z ? this.zoneSpot(z) : null;
       },
       menuButtons: () => this.menuButtons.positions(),
+      menuOpen: () => this.menuButtons.isOpen,
+      orderNote: () => ({ open: this.orderNote.isOpen, lines: this.orderNote.lines }),
       openShop: () => this.openShop(),
       openRecipeBook: () => this.openBook(),
       openRestaurants: () => this.openRestaurants(),

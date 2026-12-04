@@ -335,6 +335,8 @@ export class TacoViews {
       if (baseFrame === 0) panProtein = EMPTY_PAN_SHEET;
       const panName = `pan_${PAN_COLOURS[i] ?? 'red'}_${panProtein}`;
       if (zone) this.putPan(this.panBase, i, zone, panName, baseFrame, `${i}:${panProtein}`, phase, PAN_FLIPPED[i] ?? false);
+      // The kitchen picture already has four painted empty pans: draw our own pan only while it has something in it.
+      this.panBase[i]?.img.setVisible(baseFrame !== 0);
       this.updatePanOver(i, panName, blend);
       this.updatePressPlate(i, zone, p && p.what.kind === 'press' && p.phase !== 'burnt' ? p.t : null);
       this.put(this.pans, i, 'pan', food);

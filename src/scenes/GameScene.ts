@@ -26,6 +26,8 @@ import { makeRng } from '../game/rng';
 import { ChefBubble } from '../views/ChefBubble';
 import { MenuButtons, type MenuKind } from '../views/MenuButtons';
 import { MuteButton } from '../views/MuteButton';
+import { OrderNote } from '../views/OrderNote';
+import { CORNER_NOTE, dinerOrderNote } from '../game/orderNote';
 import { arcTo, flyCoins } from '../anim/fly';
 import { audio } from '../systems/AudioSystem';
 import { RoomFx } from '../anim/roomFx';
@@ -96,6 +98,7 @@ export class GameScene extends Phaser.Scene {
   private stock!: StockViews;
   private pours!: PourViews;
   private hud!: Hud;
+  private orderNote!: OrderNote;
   private goals!: GoalTracker;
   private goalBanner!: GoalBanner;
   private dailyPlate!: DailyGoalPlate;
@@ -224,6 +227,7 @@ export class GameScene extends Phaser.Scene {
     this.applyLoginBonus();
     this.chefTalk = new ChefTalk(this.state.cfg.chef, makeRng(Date.now()));
     new MuteButton(this);
+    this.orderNote = new OrderNote(this, CORNER_NOTE.x, CORNER_NOTE.y, () => dinerOrderNote(this.state), 'left', true);
     this.menuButtons = new MenuButtons(this, (k: MenuKind) => (k === 'shop' ? this.openShop() : k === 'book' ? this.openRecipeBook() : this.openRestaurants()), this.state.level > SaveSystem.data.recipeBookSeenLevel);
     this.updateShopBadge();
 
@@ -257,6 +261,7 @@ export class GameScene extends Phaser.Scene {
       state: this.state,
       zones: () => this.views.map((v) => ({ id: v.zone.id, station: v.zone.station, rect: v.rect })),
       selected: () => this.selectedId,
+      orderNote: () => ({ open: this.orderNote.isOpen, lines: this.orderNote.lines }),
       toast: () => (this.toast.visible ? this.toast.message : ''),
       items: () => [...this.items.entries()].map(([slot, v]) => ({ slot, kind: v.kind, x: v.x, y: v.y })),
       customers: () => [...this.custViews.values()].map((v) => ({ id: v.id, ...v.center })),
@@ -278,6 +283,7 @@ export class GameScene extends Phaser.Scene {
       ovenDoor: (i = 0) => this.stations.doorState(i),
       decor: () => [...this.decorViews.keys()],
       menuButtons: () => this.menuButtons.positions(),
+      menuOpen: () => this.menuButtons.isOpen,
       openShop: () => this.openShop(),
       openRecipeBook: () => this.openRecipeBook(),
       openRestaurants: () => this.openRestaurants(),
@@ -1197,6 +1203,7 @@ export class GameScene extends Phaser.Scene {
     this.pours.update(this.state, time);
     this.syncPourItems();
     this.hud.update(this.state, dtReal);
+    this.orderNote.update();
     this.introGlow.update(time);
     if (this.state.event?.def.bat) this.bats.update(this.state.event.def.duration - this.state.event.remaining);
     this.updateGoals(dtReal);
