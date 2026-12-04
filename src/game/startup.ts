@@ -1,11 +1,10 @@
 /**
- * Which scene follows loading. Pure, so the rule is unit-tested.
- * - ?debug always starts straight in (the test scripts expect that); with ?taco it opens the Taco Truck, with ?pizza the Pizza Place.
- * - A returning player (any saved progress) goes straight into the game: the title screen and its intro are only for new players.
- * - A new player sees the title screen first, except in the CrazyGames build (`skipTitle`): CrazyGames wants players in gameplay at once,
- *   and without the intro video the title would only be an extra "Tap to play" click before the first minute of play counts.
+ * Which scene follows the loading screen. Pure, so the rule is unit-tested.
+ * - ?debug&pizza opens the Pizza Place, ?debug&taco the Taco Truck, plain ?debug the diner (the test scripts expect that).
+ * - Everyone else, new or returning, goes straight into the game: there is no title screen or intro video any more.
+ *   (Which restaurant opens, and the saved progress, come from the save data in BootScene and GameScene, not from here.)
  */
-export type FirstScene = 'Title' | 'Game' | 'Taco' | 'Pizza';
+export type FirstScene = 'Game' | 'Taco' | 'Pizza';
 
 /** The parts of the save that say a player has played before. */
 export interface ProgressSave {
@@ -17,7 +16,10 @@ export interface ProgressSave {
 
 export const hasSavedProgress = (s: ProgressSave): boolean => s.level > 1 || s.xp > 0 || s.coins > 0 || s.seenStory.length > 0;
 
-export function chooseFirstScene(opts: { debug: boolean; taco: boolean; pizza?: boolean; returning: boolean; skipTitle?: boolean }): FirstScene {
+export function chooseFirstScene(opts: { debug: boolean; taco: boolean; pizza?: boolean }): FirstScene {
   if (opts.debug) return opts.pizza ? 'Pizza' : opts.taco ? 'Taco' : 'Game';
-  return opts.returning || opts.skipTitle ? 'Game' : 'Title';
+  return 'Game';
 }
+
+/** Scale that makes an image cover the whole screen (the bigger of the two ratios): nothing is stretched, no bars show, only the overflow is cropped. */
+export const coverScale = (imgW: number, imgH: number, w = 1280, h = 698): number => Math.max(w / imgW, h / imgH);

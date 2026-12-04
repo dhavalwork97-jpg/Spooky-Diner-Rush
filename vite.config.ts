@@ -11,21 +11,12 @@ const dropSourceArt = (outDir: string) => ({
   },
 });
 
-/** The CrazyGames build has no intro video (see src/build/target.ts), so the 1.5 MB file is left out of the ZIP. */
-const dropIntroVideo = (outDir: string) => ({
-  name: 'drop-intro-video',
-  closeBundle(): void {
-    const file = `${outDir}/assets/intro/intro.mp4`;
-    if (existsSync(file)) rmSync(file);
-  },
-});
-
 export default defineConfig(({ mode }) => {
   const crazygames = mode === 'crazygames';
   const outDir = crazygames ? 'dist-crazygames' : 'dist';
   return {
     base: './',
-    plugins: [dropSourceArt(outDir), ...(crazygames ? [dropIntroVideo(outDir)] : [])],
+    plugins: [dropSourceArt(outDir)],
     // Phaser is its own file: it never changes between releases, so players (and the CrazyGames CDN) keep it cached when only the game code changes.
     build: { outDir, chunkSizeWarningLimit: 1500, rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'phaser', test: /node_modules[\\/]phaser/ }] } } } },
     test: { include: ['tests/**/*.test.ts'] },

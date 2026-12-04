@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { BootScene, LOGICAL_HEIGHT, LOGICAL_WIDTH } from './scenes/BootScene';
-import { TitleScene } from './scenes/TitleScene';
 import { GameScene } from './scenes/GameScene';
 import { ShopScene } from './scenes/ShopScene';
 import { RecipeBookScene } from './scenes/RecipeBookScene';
@@ -21,7 +20,7 @@ const start = (): Phaser.Game =>
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 2 },
     render: { antialias: true, roundPixels: false },
-    scene: [BootScene, TitleScene, GameScene, ShopScene, RecipeBookScene, RestaurantSelectScene, TacoScene, PizzaScene],
+    scene: [BootScene, GameScene, ShopScene, RecipeBookScene, RestaurantSelectScene, TacoScene, PizzaScene],
   });
 
 initOrientation(); // phones: the first tap enters fullscreen and locks landscape

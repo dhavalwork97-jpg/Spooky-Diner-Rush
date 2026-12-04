@@ -48,7 +48,7 @@
 
 ## Compatibility and scope
 - Existing recipes, customer behavior, controls, cooking timers, save format, and core progression are retained.
-- The CrazyGames build target omits the intro video and source-only ghost PNGs to reduce package size.
+- The CrazyGames build target omits source-only ghost PNGs to reduce package size. (The intro video and title screen no longer exist in either build; the game opens on a cover loading screen.)
 
 ## Verification status
 - `npm ci`: passed in the recorded main-branch CI run.

@@ -4,9 +4,6 @@
  */
 export const IS_CRAZYGAMES_BUILD: boolean = import.meta.env.MODE === 'crazygames';
 
-/** The 10 s intro video before the title. CrazyGames wants players in gameplay at once (at most one click), so it is off there. */
-export const INTRO_VIDEO_ENABLED: boolean = !IS_CRAZYGAMES_BUILD;
-
 /**
  * Ads are off for the CrazyGames basic launch (no ads are served then). Turn them on for the full launch by building
  * with `VITE_ENABLE_ADS=true`. Tests (mode "test") keep them on so the ad logic stays covered.
