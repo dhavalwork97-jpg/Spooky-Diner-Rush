@@ -34,6 +34,8 @@ import { Hud } from '../views/Hud';
 import { Ring } from '../views/Ring';
 import { MenuButtons, type MenuKind } from '../views/MenuButtons';
 import { MuteButton } from '../views/MuteButton';
+import { OrderNote } from '../views/OrderNote';
+import { CORNER_NOTE, dishOrderNote } from '../game/orderNote';
 import { EventBanner, LevelUpCard, Overlay, StoryCard, Toast } from '../views/Popups';
 import { TacoTutorialView } from '../views/TacoTutorialView';
 import { ParticlePool } from '../anim/ParticlePool';
@@ -94,6 +96,7 @@ export class TacoScene extends Phaser.Scene {
   private customers!: TacoCustomers;
   private fx!: ParticlePool;
   private hud!: Hud;
+  private orderNote!: OrderNote;
   private toast!: Toast;
   private banner!: EventBanner;
   private levelUpCard!: LevelUpCard;
@@ -184,6 +187,7 @@ export class TacoScene extends Phaser.Scene {
     this.chestCard = new ChestCard(this, this.fx, LOGICAL_WIDTH / 2, 360, 'chest_open');
     this.prepareExtrasArt();
     new MuteButton(this);
+    this.orderNote = new OrderNote(this, CORNER_NOTE.x, CORNER_NOTE.y, () => dishOrderNote(this.state), 'left', true);
     this.menuButtons = new MenuButtons(this, (k: MenuKind) => this.openPanel(k === 'shop' ? 'Shop' : k === 'book' ? 'RecipeBook' : 'RestaurantSelect'), this.state.menuStep > SaveSystem.data.tacoBookSeenStep);
     this.tutorial = new TacoTutorialView(this, LOGICAL_WIDTH, LOGICAL_HEIGHT, () => (this.lesson ? this.endLesson(false) : this.finishTutorial('Tutorial skipped. The Recipe Book shows every recipe.')));
     if (new URLSearchParams(location.search).has('debug') && !new URLSearchParams(location.search).has('nozones')) this.drawZones();
@@ -242,6 +246,7 @@ export class TacoScene extends Phaser.Scene {
     this.views.sync();
     this.customers.sync();
     this.hud.update(this.state, real);
+    this.orderNote.update();
     this.dailyPlate.update(DailyGoalSystem.progress(), { dtMs: real * 1000, claimed: DailyGoalSystem.claimed, blocked: this.lessonBlocked() || this.tutorialOn });
     if (this.state.event) this.banner.update(this.state.event.remaining);
     if (this.state.event?.def.bat) this.bats.update(this.state.event.def.duration - this.state.event.remaining);
@@ -956,6 +961,8 @@ export class TacoScene extends Phaser.Scene {
         if (z) tapZone(this.state, z);
       },
       menuButtons: () => this.menuButtons.positions(),
+      menuOpen: () => this.menuButtons.isOpen,
+      orderNote: () => ({ open: this.orderNote.isOpen, lines: this.orderNote.lines }),
       openShop: () => this.openShop(),
       openRecipeBook: () => this.openBook(),
       openRestaurants: () => this.openRestaurants(),
