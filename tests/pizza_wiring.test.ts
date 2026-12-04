@@ -17,9 +17,9 @@ import sheets from '../data/pizza_sheets.json';
 
 describe('pizza wiring', () => {
   it('?debug&pizza opens the Pizza scene; ?debug&taco and plain ?debug are unchanged', () => {
-    expect(chooseFirstScene({ debug: true, taco: false, pizza: true, returning: false })).toBe('Pizza');
-    expect(chooseFirstScene({ debug: true, taco: true, returning: false })).toBe('Taco');
-    expect(chooseFirstScene({ debug: true, taco: false, returning: false })).toBe('Game');
+    expect(chooseFirstScene({ debug: true, taco: false, pizza: true })).toBe('Pizza');
+    expect(chooseFirstScene({ debug: true, taco: true })).toBe('Taco');
+    expect(chooseFirstScene({ debug: true, taco: false })).toBe('Game');
   });
   it('restaurant ids match the data', () => {
     expect(PIZZA_ID).toBe(defaultPizzaConfig.restaurant.id);
