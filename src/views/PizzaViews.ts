@@ -239,10 +239,10 @@ export class PizzaViews {
     const smallPizzaD = smallPizzaZone ? Math.min(smallPizzaZone.width * bg.width, smallPizzaZone.height * bg.height) * 0.66 : 75;
     this.smallPizzaPic = new PizzaPicture(scene, smallPizzaD, DEPTH_OVEN + 1);
     const plateZones = cfg.zones.filter((z) => z.action === 'plate').sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-    const plateD = plateZones.length ? Math.min(...plateZones.map((z) => z.width * bg.width)) * 0.72 : 90;
+    const plateD = plateZones.length ? Math.min(...plateZones.map((z) => z.width * bg.width)) * 0.86 : 90; // the approved mockup's pizza covers about 90% of the plate's width
     this.plateSize = plateD;
     for (let i = 0; i < s.plates.length; i++) {
-      this.platePics.push(new PizzaPicture(scene, plateD, DEPTH_ITEMS, 0.55));
+      this.platePics.push(new PizzaPicture(scene, plateD, DEPTH_ITEMS, 0.5));
       this.plateShadow.push(scene.add.ellipse(0, 0, plateD * 0.95, plateD * 0.3, 0x000000, 0.22).setDepth(DEPTH_ITEMS - 2).setVisible(false));
       this.plateItem.push(-1);
       this.plateSince.push(0);
