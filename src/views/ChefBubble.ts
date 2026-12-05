@@ -5,6 +5,8 @@ import type { Layout } from './layout';
 
 const FONT = 'Fredoka, "Baloo 2", system-ui, sans-serif';
 const DEPTH = 640;
+/** The kitchen chef and his speech bubble are hidden (owner request, 2026-12-05). Set to true to bring them back; nothing else changes. */
+const CHEF_BUBBLE_VISIBLE = false;
 
 /**
  * Where the chef stands, in source-image pixels (1699 x 948). The cream strip right of the
@@ -31,6 +33,7 @@ export class ChefBubble {
   constructor(private scene: Phaser.Scene, layout: Layout) {
     this.chef = scene.add.image(layout.x(CHEF_X), layout.y(CHEF_BOTTOM), 'chef').setOrigin(0.5, 1).setDepth(DEPTH);
     layout.fit(this.chef, CHEF_WIDTH);
+    this.chef.setVisible(CHEF_BUBBLE_VISIBLE);
     this.tailX = layout.x(CHEF_X) - layout.x(BUBBLE_RIGHT);
     this.bg = scene.add.graphics();
     this.label = scene.add
@@ -47,6 +50,7 @@ export class ChefBubble {
 
   /** Show a line for `holdSec` seconds. A new line replaces the current one. */
   show(text: string, holdSec: number): void {
+    if (!CHEF_BUBBLE_VISIBLE) return;
     this.msg = text;
     this.label.setText(text);
     const w = Math.ceil(this.label.width) + 36;
@@ -76,7 +80,7 @@ export class ChefBubble {
 
   /** Show or hide the chef himself (hidden while a story card shows its own chef). */
   setChefVisible(visible: boolean): void {
-    this.chef.setVisible(visible);
+    this.chef.setVisible(visible && CHEF_BUBBLE_VISIBLE);
   }
 
   hide(): void {

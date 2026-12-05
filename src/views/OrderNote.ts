@@ -6,6 +6,8 @@ const FONT = 'Fredoka, "Baloo 2", system-ui, sans-serif';
 const PAPER = 0xffe27a;
 const INK = 0x2b1b17;
 const MAX_LINES = 8;
+/** The note is drawn at this fraction of its original 76 px paper size (owner request: smaller); the tap area, badge and panel follow it. */
+const SCALE = 0.65;
 
 /**
  * A small sticky note in a kitchen corner. Tap it to open a paper listing what the waiting customers still want cooked
@@ -30,19 +32,19 @@ export class OrderNote {
     g.fillStyle(0xd9382b, 1).fillCircle(0, -34, 7).lineStyle(2, INK, 1).strokeCircle(0, -34, 7); // pin
     g.lineStyle(3, INK, 0.55);
     for (const ly of [-14, 0, 14]) g.beginPath().moveTo(-24, ly).lineTo(14 + (ly === 14 ? -14 : 0), ly).strokePath();
-    scene.add.container(x, y, [g]).setDepth(840).setAngle(-5);
+    scene.add.container(x, y, [g]).setDepth(840).setAngle(-5).setScale(SCALE);
     // An invisible rectangle is the tap target (a container's own hit area is offset in this Phaser version).
-    scene.add.rectangle(x, y, 92, 92, 0x000000, 0).setDepth(900).setInteractive({ useHandCursor: true }).on('pointerdown', (p: Phaser.Input.Pointer) => this.tap(p));
+    scene.add.rectangle(x, y, 92 * SCALE, 92 * SCALE, 0x000000, 0).setDepth(900).setInteractive({ useHandCursor: true }).on('pointerdown', (p: Phaser.Input.Pointer) => this.tap(p));
     // Also catch the tap by position: another interactive object can win the first tap's hit test, and a sticky note should never miss.
     const byPosition = (p: Phaser.Input.Pointer): void => {
-      if (Math.abs(p.worldX - this.x) <= 46 && Math.abs(p.worldY - this.y) <= 46) this.tap(p);
+      if (Math.abs(p.worldX - this.x) <= 46 * SCALE && Math.abs(p.worldY - this.y) <= 46 * SCALE) this.tap(p);
     };
     scene.input.on('pointerdown', byPosition);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.input.off('pointerdown', byPosition));
 
     const bg = scene.add.circle(0, 0, 15, 0xd9382b).setStrokeStyle(3, INK);
     this.badgeText = scene.add.text(0, -1, '0', { fontFamily: FONT, fontSize: '20px', color: '#FFF4DC' }).setOrigin(0.5);
-    this.badge = scene.add.container(x + 34, y - 36, [bg, this.badgeText]).setDepth(841);
+    this.badge = scene.add.container(x + 34 * SCALE, y - 36 * SCALE, [bg, this.badgeText]).setDepth(841).setScale(0.85);
 
     this.panelBg = scene.add.graphics();
     this.panelText = scene.add.text(0, 0, '', { fontFamily: FONT, fontSize: '26px', color: '#2B1B17', lineSpacing: 8 });
@@ -110,9 +112,9 @@ export class OrderNote {
     this.panelBg.fillStyle(PAPER, 1).fillRect(0, 0, w, h);
     this.panelBg.lineStyle(4, INK, 1).strokeRect(0, 0, w, h);
     this.panelBg.input?.hitArea instanceof Phaser.Geom.Rectangle && this.panelBg.input.hitArea.setSize(w, h);
-    const px = this.panelSide === 'right' ? this.x + 52 : this.x - 52 - w;
+    const px = this.panelSide === 'right' ? this.x + 52 * SCALE : this.x - 52 * SCALE - w;
     // Opens upward from a bottom note and downward from a top note, beside it, so it covers as little of the kitchen as it can.
-    const py = this.panelDown ? this.y - 46 : this.y - 50 - h;
+    const py = this.panelDown ? this.y - 46 * SCALE : this.y - 50 * SCALE - h;
     this.panel.setPosition(Math.max(8, Math.min(px, 1280 - w - 8)), Math.max(8, Math.min(py, 690 - h)));
   }
 }
