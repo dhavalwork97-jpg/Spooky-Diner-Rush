@@ -318,8 +318,9 @@ export class StoryCard {
     const dim = scene.add.rectangle(w / 2, h / 2, w, h, 0x1a0f0c, 0.6).setInteractive();
     // Failsafe: a tap on the dim also closes the card once it is ready, so it can never trap the player.
     dim.on('pointerup', () => this.close());
-    const chef = scene.add.image(-258, 24, 'chef');
-    chef.setScale(220 / chef.height);
+    // The owner's chef art, shown whole: scaled to fit a 220 x 236 box on the card's left (contain, never stretched or cropped), clear of the text that starts at x = -130.
+    const chef = scene.add.image(-242, 20, 'chef_card');
+    chef.setScale(Math.min(220 / chef.width, 236 / chef.height));
     this.titleText = scene.add
       .text(-130, -118, '', { fontFamily: FONT, fontSize: '36px', color: '#F28C28', stroke: '#2B1B17', strokeThickness: 6, wordWrap: { width: 460 } })
       .setOrigin(0, 0.5);
