@@ -2,7 +2,7 @@
 import type { ItemKind } from './config';
 
 /** Diner and Taco Truck: the note is pinned in the far-right wall corner, clear of every tap zone and of the Options dropdown. */
-export const CORNER_NOTE = { x: 1242, y: 264, half: 40 };
+export const CORNER_NOTE = { x: 1228, y: 264, half: 30 };
 
 export interface NoteLine {
   name: string;
