@@ -23,6 +23,7 @@ import { dinerArtRows } from '../views/dinerArt';
 import { defaultRegulars, defaultRegularSettings, validateRegulars } from '../game/regulars';
 import { validateEvents } from '../game/spooky';
 import { chooseFirstScene, coverScale } from '../game/startup';
+import { pageQuery } from '../build/debugTools';
 
 export const LOGICAL_WIDTH = 1280;
 export const LOGICAL_HEIGHT = 698;
@@ -95,7 +96,7 @@ export class BootScene extends Phaser.Scene {
     const start0 = pickStartRestaurant(restaurants, SaveSystem.data.lastRestaurant, SaveSystem.data.level);
     // Canvas text does not redraw when a font arrives later, so wait for the bundled font (a missing file only delays by the timeout).
     // Every player (new or returning, any build) goes straight from this loading screen into play; ?debug&taco and ?debug&pizza open those kitchens (see src/game/startup.ts).
-    const params = new URLSearchParams(location.search);
+    const params = pageQuery();
     const next = chooseFirstScene({ debug: params.has('debug'), taco: params.has('taco'), pizza: params.has('pizza') });
     const go = (): void => {
       // Show the bar full for one frame, then hand over (the timer covers a hidden tab where no frame is drawn).

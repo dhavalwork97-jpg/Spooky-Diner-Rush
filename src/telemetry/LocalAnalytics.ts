@@ -1,3 +1,4 @@
+import { DEBUG_TOOLS_ENABLED } from '../build/debugTools';
 /**
  * On-device, aggregate-only game analytics for Recovery 1.0.
  * No network requests, third-party SDKs, player IDs, raw event history, or personal data.
@@ -105,6 +106,7 @@ function installListeners(): void {
       if (!visible) flushTime();
     });
   }
+  if (!DEBUG_TOOLS_ENABLED) return; // the export/reset helper is a developer tool: not in the CrazyGames build
   const w = window as Window & {
     __chefRushAnalytics?: { snapshot: () => LocalAnalyticsData; exportJson: () => string; reset: () => void };
   };

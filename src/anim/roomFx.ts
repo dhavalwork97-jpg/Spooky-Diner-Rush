@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { audio } from '../systems/AudioSystem';
 import { fitVideo } from './videoFit';
 import { nextStormDelay, STORM_FADE, STORM_RETRY, stormAllowed, THUNDER_OFFSET } from './roomFxMath';
+import { pageQuery } from '../build/debugTools';
 
 const CALM = 'room_calm';
 const STORM = 'room_storm';
@@ -77,7 +78,7 @@ export class RoomFx {
     if (this.dead) return;
     this.timer?.remove();
     // ?storm in the address bar makes a storm come every 8 seconds, for testing the lightning and thunder.
-    const test = new URLSearchParams(location.search).has('storm');
+    const test = pageQuery().has('storm');
     const wait = test ? 8 : nextStormDelay(Math.random(), this.firstStorm);
     this.timer = this.scene.time.delayedCall(wait * 1000, () => this.tryStorm());
   }

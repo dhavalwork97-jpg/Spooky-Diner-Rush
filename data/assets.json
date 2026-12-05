@@ -267,16 +267,6 @@
       "lazy": false
     },
     {
-      "key": "logo_chef_rush",
-      "type": "image",
-      "file": "assets/art/logo_chef_rush.webp",
-      "scale": 0.5,
-      "width": 900,
-      "height": 634,
-      "preferFallback": false,
-      "lazy": true
-    },
-    {
       "key": "bg_taco",
       "type": "image",
       "file": "assets/art/bg_taco.webp",

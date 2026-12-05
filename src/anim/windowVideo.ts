@@ -4,6 +4,7 @@ import type { BackgroundPlacement } from '../kitchen/zones';
 import { audio } from '../systems/AudioSystem';
 import { fitVideo } from './videoFit';
 import { FLASH_THUNDER_DELAY, flashCrossed, nextStormDelay } from './roomFxMath';
+import { pageQuery } from '../build/debugTools';
 
 /** Depths: the old back layer is 0; the still 0.8 and the video 0.9 cover its window; haunted glows (2), customers (10) and the front frame (20) stay above. */
 const STILL_DEPTH = 0.8;
@@ -66,7 +67,7 @@ export class WindowVideo {
 
   private scheduleThunder(): void {
     if (this.dead) return;
-    const test = new URLSearchParams(location.search).has('storm');
+    const test = pageQuery().has('storm');
     const wait = test ? 8 : nextStormDelay(Math.random(), this.firstThunder);
     this.thunderTimer?.remove();
     this.thunderTimer = this.scene.time.delayedCall(wait * 1000, () => {

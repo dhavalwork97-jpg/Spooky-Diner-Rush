@@ -9,7 +9,14 @@ interface CGData {
 }
 interface CGSdk {
   init?: () => Promise<void>;
-  game?: { gameplayStart?: () => void; gameplayStop?: () => void; loadingStart?: () => void; loadingStop?: () => void };
+  game?: {
+    gameplayStart?: () => void;
+    gameplayStop?: () => void;
+    loadingStart?: () => void;
+    loadingStop?: () => void;
+    settings?: { muteAudio?: boolean };
+    addSettingsChangeListener?: (cb: (settings: { muteAudio?: boolean }) => void) => void;
+  };
   ad?: { requestAd?: (type: 'midgame' | 'rewarded', cb: { adStarted?: () => void; adFinished?: () => void; adError?: (e: unknown) => void }) => void };
   data?: CGData;
 }
@@ -37,6 +44,23 @@ export const CrazyGames = {
       await Promise.race([s.init(), new Promise<void>((resolve) => setTimeout(resolve, ms))]);
     } catch {
       /* the SDK is disabled on other domains and rejects: play without it */
+    }
+  },
+  /** True when the platform (the CrazyGames site or app) has asked for the game's sound to be off. Always false without the SDK. */
+  platformMuted(): boolean {
+    try {
+      return sdk()?.game?.settings?.muteAudio === true;
+    } catch {
+      return false;
+    }
+  },
+  /** Call `cb` now and again each time the platform's mute setting changes (the SDK requires games to follow it). */
+  watchPlatformMute(cb: (muted: boolean) => void): void {
+    try {
+      cb(CrazyGames.platformMuted());
+      sdk()?.game?.addSettingsChangeListener?.((s) => cb(s?.muteAudio === true));
+    } catch {
+      /* ignore */
     }
   },
   loadingStart(): void {

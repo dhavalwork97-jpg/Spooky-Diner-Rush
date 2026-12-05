@@ -6,6 +6,7 @@ import { RecipeBookScene } from './scenes/RecipeBookScene';
 import { RestaurantSelectScene } from './scenes/RestaurantSelectScene';
 import { TacoScene } from './scenes/TacoScene';
 import { PizzaScene } from './scenes/PizzaScene';
+import { RestaurantLoadScene } from './scenes/RestaurantLoadScene';
 import { CrazyGames } from './sdk/crazygames';
 import { initOrientation } from './systems/Orientation';
 import { audio } from './systems/AudioSystem';
@@ -20,7 +21,7 @@ const start = (): Phaser.Game =>
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 2 },
     render: { antialias: true, roundPixels: false },
-    scene: [BootScene, GameScene, ShopScene, RecipeBookScene, RestaurantSelectScene, TacoScene, PizzaScene],
+    scene: [BootScene, GameScene, ShopScene, RecipeBookScene, RestaurantSelectScene, TacoScene, PizzaScene, RestaurantLoadScene],
   });
 
 initOrientation(); // phones: the first tap enters fullscreen and locks landscape
@@ -32,6 +33,7 @@ for (const type of ['pointerup', 'touchend', 'click', 'keydown'] as const) {
 
 // The CrazyGames SDK must be ready before the save data is read in BootScene.
 void CrazyGames.init().then(() => {
+  CrazyGames.watchPlatformMute((muted) => audio.setPlatformMuted(muted)); // the platform's mute setting wins over the in-game button
   CrazyGames.loadingStart();
   start();
 });

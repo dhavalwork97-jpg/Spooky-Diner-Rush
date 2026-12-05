@@ -18,6 +18,7 @@ import { titleEarnedAt } from '../game/career';
 import type { RestaurantSelectData } from './RestaurantSelectScene';
 import type { BookRow, MasteryBookData, RecipeBookData } from './RecipeBookScene';
 import { startRestaurant, PIZZA_ID } from './restaurantRoute';
+import { markRestaurantArtReady, scheduleRestaurantPrefetch } from './restaurantArt';
 import { SaveSystem, type SaveData } from '../systems/SaveSystem';
 import { AdBreakController, DebugSaveGuard, handleSceneBlur, isPortraitBlocked, shouldTickSimulation, type AdHost } from '../systems/SceneLifecycle';
 import { LocalAnalytics } from '../telemetry/LocalAnalytics';
@@ -41,6 +42,7 @@ import { audio } from '../systems/AudioSystem';
 import { WindowVideo } from '../anim/windowVideo';
 import { PIZZA_WINDOW } from '../game/pizza/pizzaWindow';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from './BootScene';
+import { pageQuery } from '../build/debugTools';
 
 const FONT = 'Fredoka, "Baloo 2", system-ui, sans-serif';
 const SAVE_EVERY_MS = 5000;
@@ -110,7 +112,9 @@ export class PizzaScene extends Phaser.Scene {
   }
 
   create(): void {
-    const q = new URLSearchParams(location.search);
+    markRestaurantArtReady(this.game, PIZZA_ID);
+    scheduleRestaurantPrefetch(this, PIZZA_ID, () => this.state.level);
+    const q = pageQuery();
     const debug = q.has('debug');
     // Not bought yet (and not a debug session): back to the diner instead of opening a restaurant the player does not own.
     if (!debug && !SaveSystem.data.restaurants.includes(PIZZA_ID)) {
@@ -870,7 +874,7 @@ export class PizzaScene extends Phaser.Scene {
    * and the real save is restored when the scene ends. Nothing here runs in a normal game.
    */
   private applyDebugFlags(): void {
-    const q = new URLSearchParams(location.search);
+    const q = pageQuery();
     if (!q.has('debug')) return;
     const num = (k: string): number | null => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : null);
     const step = num('step');
@@ -898,7 +902,7 @@ export class PizzaScene extends Phaser.Scene {
 
   /** Test hooks, only when the page is opened with ?test (like the diner's and the truck's). */
   private exposeTestHooks(): void {
-    if (!new URLSearchParams(location.search).has('test')) return;
+    if (!pageQuery().has('test')) return;
     (window as unknown as { __pizza?: unknown }).__pizza = {
       state: this.state,
       tap: (id: string) => {

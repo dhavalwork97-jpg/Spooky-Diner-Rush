@@ -20,13 +20,13 @@ export class MuteButton {
     const note = scene.add.text(0, -1, '♪', { fontFamily: FONT, fontSize: '30px', color: '#2B1B17' }).setOrigin(0.5);
     this.line = scene.add.graphics();
     this.line.lineStyle(5, 0xd9382b, 1).beginPath().moveTo(-16, 16).lineTo(16, -16).strokePath();
-    this.line.setVisible(SaveSystem.data.settings.muted);
+    this.line.setVisible(audio.isSilenced());
     // 88 px hit area around a smaller visual
     this.btn = scene.add.container(MUTE_POS.x, MUTE_POS.y, [g, note, this.line]).setDepth(850).setSize(MUTE_HIT, MUTE_HIT).setInteractive({ useHandCursor: true });
     this.btn.on('pointerdown', () => {
       audio.unlock();
       audio.setMuted(!SaveSystem.data.settings.muted);
-      this.line.setVisible(SaveSystem.data.settings.muted);
+      this.line.setVisible(audio.isSilenced());
       audio.play('click');
     });
   }

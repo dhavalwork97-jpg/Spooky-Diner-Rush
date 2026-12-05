@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { withChoices } from '../game/choices';
 import { DailyGoalPlate } from '../views/DailyGoalPlate';
 import { DailyGoalSystem } from '../systems/DailyGoalSystem';
-import { startRestaurant } from './restaurantRoute';
+import { startRestaurant, TACO_ID } from './restaurantRoute';
+import { markRestaurantArtReady, scheduleRestaurantPrefetch } from './restaurantArt';
 import { fitBackground, logicalToNorm, type BackgroundPlacement } from '../kitchen/zones';
 import { TacoKitchenState, type TacoEvent } from '../game/taco/TacoKitchenState';
 import { defaultTacoConfig, type TacoZone } from '../game/taco/tacoConfig';
@@ -45,6 +46,7 @@ import { WindowVideo } from '../anim/windowVideo';
 import { TACO_WINDOW } from '../game/taco/tacoWindow';
 import { sfxFor } from '../views/TacoSounds';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from './BootScene';
+import { pageQuery } from '../build/debugTools';
 
 const FONT = 'Fredoka, "Baloo 2", system-ui, sans-serif';
 const SAVE_EVERY_MS = 5000;
@@ -140,6 +142,8 @@ export class TacoScene extends Phaser.Scene {
 
   create(): void {
     this.sceneAlive = true;
+    markRestaurantArtReady(this.game, TACO_ID);
+    scheduleRestaurantPrefetch(this, TACO_ID, () => this.state.level);
     this.panelOpen = false;
     this.paused = false;
     this.drag = null;
@@ -157,7 +161,7 @@ export class TacoScene extends Phaser.Scene {
     this.windowVideo = new WindowVideo(this, this.bg, SaveSystem.reduceMotion(), TACO_WINDOW);
     layer('taco_front', 20);
 
-    const analyticsQuery = new URLSearchParams(location.search);
+    const analyticsQuery = pageQuery();
     if (analyticsQuery.has('debug')) this.debugSave.capture(SaveSystem.data);
     const save = SaveSystem.data;
     this.state = new TacoKitchenState({ level: save.level, xp: save.xp, coins: save.coins, menuStep: save.tacoStep, menuXp: save.tacoXp, tacoServed: save.tacoServed });
@@ -190,7 +194,7 @@ export class TacoScene extends Phaser.Scene {
     this.orderNote = new OrderNote(this, CORNER_NOTE.x, CORNER_NOTE.y, () => dishOrderNote(this.state), 'left', true);
     this.menuButtons = new MenuButtons(this, (k: MenuKind) => this.openPanel(k === 'shop' ? 'Shop' : k === 'book' ? 'RecipeBook' : 'RestaurantSelect'), this.state.menuStep > SaveSystem.data.tacoBookSeenStep);
     this.tutorial = new TacoTutorialView(this, LOGICAL_WIDTH, LOGICAL_HEIGHT, () => (this.lesson ? this.endLesson(false) : this.finishTutorial('Tutorial skipped. The Recipe Book shows every recipe.')));
-    if (new URLSearchParams(location.search).has('debug') && !new URLSearchParams(location.search).has('nozones')) this.drawZones();
+    if (pageQuery().has('debug') && !pageQuery().has('nozones')) this.drawZones();
 
     this.startTutorial();
     this.claimMissedChests();
@@ -924,7 +928,7 @@ export class TacoScene extends Phaser.Scene {
    * Nothing here runs in a normal game.
    */
   private applyDebugFlags(): void {
-    const q = new URLSearchParams(location.search);
+    const q = pageQuery();
     if (!q.has('debug')) return;
     const num = (k: string): number | null => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : null);
     const step = num('step');
@@ -953,7 +957,7 @@ export class TacoScene extends Phaser.Scene {
 
   /** Test hooks, only when the page is opened with ?test (like the diner's). */
   private exposeTestHooks(): void {
-    if (!new URLSearchParams(location.search).has('test')) return;
+    if (!pageQuery().has('test')) return;
     (window as unknown as { __taco?: unknown }).__taco = {
       state: this.state,
       tap: (id: string) => {

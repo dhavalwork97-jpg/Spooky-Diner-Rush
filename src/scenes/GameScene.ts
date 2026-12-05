@@ -4,6 +4,7 @@ import { DailyGoalPlate } from '../views/DailyGoalPlate';
 import { DailyGoalSystem } from '../systems/DailyGoalSystem';
 import { NO_PROGRESS } from '../game/dailyGoal';
 import { startRestaurant } from './restaurantRoute';
+import { scheduleRestaurantPrefetch } from './restaurantArt';
 import type { RestaurantDef } from '../data/validate';
 import { fitBackground, hitTestZone, logicalToNorm, normToLogical, type BackgroundPlacement, type Rect, type ZoneDef } from '../kitchen/zones';
 import { handleStationTap, registerStationHandler, clearStationHandlers, type TapPoint } from '../kitchen/stationHandlers';
@@ -60,6 +61,7 @@ import { levelUpHints } from '../game/nextUnlock';
 import { defaultBadges, newlyEarned, track, type BadgeEvent } from '../game/badges';
 import { batSchedule } from '../game/spooky';
 import { defaultIntros, dueIntros, introText, seenAfterIntro } from '../game/intros';
+import { DEBUG_TOOLS_ENABLED, pageQuery } from '../build/debugTools';
 
 const FONT = 'Fredoka, "Baloo 2", system-ui, sans-serif';
 const SAVE_EVERY_MS = 15000;
@@ -171,7 +173,7 @@ export class GameScene extends Phaser.Scene {
       .setDisplaySize(this.bg.width, this.bg.height)
       .setName('background');
 
-    const params = new URLSearchParams(location.search);
+    const params = pageQuery();
     const debug = params.has('debug');
     if (debug) this.debugSave.capture(SaveSystem.data);
     const save = SaveSystem.data;
@@ -191,6 +193,7 @@ export class GameScene extends Phaser.Scene {
     }
     LocalAnalytics.startSession(debug || params.has('test') || params.has('testMode'));
     LocalAnalytics.track('restaurant_entered', this.restaurant.id);
+    scheduleRestaurantPrefetch(this, this.restaurant.id, () => this.state.level);
     // Optional extras: Mastery badges and today's Daily Special (burger diner only, where this scene runs).
     this.dayKey = localDateKey();
     this.state.enableExtras(save.mastery, this.dayKey, save.specialDay === this.dayKey);
@@ -256,7 +259,8 @@ export class GameScene extends Phaser.Scene {
     CrazyGames.gameplayStart();
     this.lastSave = performance.now();
 
-    (window as unknown as { __chefRush?: unknown }).__chefRush = {
+    // Test hook for the browser test scripts; not present in the CrazyGames build.
+    if (DEBUG_TOOLS_ENABLED) (window as unknown as { __chefRush?: unknown }).__chefRush = {
       scene: this,
       state: this.state,
       zones: () => this.views.map((v) => ({ id: v.zone.id, station: v.zone.station, rect: v.rect })),
@@ -1060,7 +1064,7 @@ export class GameScene extends Phaser.Scene {
    * and never under ?debug, so scripted test runs start clean.
    */
   private applyLoginBonus(): void {
-    if (new URLSearchParams(location.search).has('debug')) return;
+    if (pageQuery().has('debug')) return;
     const save = SaveSystem.data;
     const hasProgress = hasSavedProgress(save);
     const r = checkLogin({ lastLoginDay: save.lastLoginDay, loginStreak: save.loginStreak }, this.dayKey, hasProgress);

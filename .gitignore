@@ -1,6 +1,7 @@
 node_modules
 dist
 dist-crazygames
+dist-poki
 HANDOFF_PACK.txt
 reply.txt
 .env.android.local

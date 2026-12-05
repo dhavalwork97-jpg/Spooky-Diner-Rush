@@ -64,9 +64,22 @@ export class AudioSystem {
   applyVolumes(): void {
     const s = SaveSystem.data.settings;
     if (!this.master || !this.sfxGain || !this.musicGain) return;
-    this.master.gain.value = s.muted ? 0 : 1;
+    this.master.gain.value = s.muted || this.platformMuted ? 0 : 1;
     this.sfxGain.gain.value = s.sfxVolume;
     this.musicGain.gain.value = s.musicVolume * 0.6;
+  }
+
+  /** The platform (CrazyGames) wants silence. Kept apart from the player's own mute so that toggle can never switch sound back on. */
+  private platformMuted = false;
+
+  setPlatformMuted(muted: boolean): void {
+    this.platformMuted = muted;
+    this.applyVolumes();
+  }
+
+  /** True when no sound will be heard, for either reason (the mute button shows this). */
+  isSilenced(): boolean {
+    return SaveSystem.data.settings.muted || this.platformMuted;
   }
 
   setMuted(muted: boolean): void {
