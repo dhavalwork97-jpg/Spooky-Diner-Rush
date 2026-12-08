@@ -7,12 +7,12 @@ import { pop, shake } from '../anim/helpers';
 import { sheetKey, spriteKey } from './TacoViews';
 import { tacoRegulars } from '../game/taco/tacoExtras';
 import { dxKey, hasDinerArt } from './dinerArt';
+import { iconSize } from '../game/taco/tacoBubble';
 
 const FONT = 'Fredoka, "Baloo 2", system-ui, sans-serif';
 /** Between the back layer (0) and the front counter layer (20), as the art pack asks. */
 const BODY_DEPTH = 10;
 const UI_DEPTH = 30;
-const ICON = 40;
 const CUP_COLUMNS = 5;
 const CUP_FULL_COLUMN = 4;
 /** The ghost body is drawn about this fraction of the customer band's height. */
@@ -175,8 +175,10 @@ export class TacoCustomers {
     box.removeAll(true);
     if (done) return;
     const n = c.items.length;
-    const w = n * (ICON + 6) + 10;
-    const h = ICON + 14;
+    // Fewer items leave more room, so a one- or two-item order gets bigger pictures (the seats are only ~136 apart, so three stay small).
+    const icon = iconSize(n);
+    const w = n * (icon + 6) + 10;
+    const h = icon + 14;
     const g = this.scene.add.graphics();
     g.fillStyle(0xfff4dc, 1).fillRoundedRect(-w / 2, -h, w, h, 12);
     g.lineStyle(3, 0x2b1b17, 1).strokeRoundedRect(-w / 2, -h, w, h, 12);
@@ -184,10 +186,10 @@ export class TacoCustomers {
     box.add(g);
     if (c.regular) this.addNameTag(box, c.regular, h);
     c.items.forEach((id, i) => {
-      const cx = -w / 2 + 8 + ICON / 2 + 3 + i * (ICON + 6);
+      const cx = -w / 2 + 8 + icon / 2 + 3 + i * (icon + 6);
       const img = this.iconFor(id);
       if (!img) return;
-      const k = Math.min(ICON / img.width, ICON / img.height);
+      const k = Math.min(icon / img.width, icon / img.height);
       img.setScale(k).setPosition(cx, -h / 2);
       if (c.delivered[i]) {
         img.setAlpha(0.3);

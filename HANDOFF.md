@@ -1,3 +1,161 @@
+# DONE, awaiting owner review (2026-12-08) - PORT of main (84 commits) into android-two-provider, on branch port/main-to-android-two-provider. NOT pushed, android-two-provider itself untouched.
+What was merged: everything on main since 2026-11-23 (3D kitchens, retention pass, recovery M3, local analytics, window videos, cover loading screen, new chef art, sticky note, Taco pans, restaurant loading screen, CrazyGames muteAudio, ...). Resolved 8 conflicts:
+- Ads: main's shared AdBreakController (src/systems/SceneLifecycle.ts) now drives the diner, Taco and Pizza. Android's providers plug in through the new `adSdk` adapter in src/ads/index.ts (ads.midgameAd / ads.rewardedAd of THIS build's network: CrazyGames, AdMob or LevelPlay; gameplayStart/Stop are CrazyGames no-ops in the app, as before). Reward rule unchanged: 100 reputation only inside `if (finished)` after the network confirmed; normal Reopen 55; interstitial spacing stays in each provider. tests/adsafety.test.ts reward test rewritten for this (stronger, not weaker). src/game/reopenWithAd.ts is no longer used by the scenes (kept, its own test passes) - candidate for removal with owner approval.
+- target.ts keeps IS_ANDROID_BUILD, drops INTRO_VIDEO_ENABLED (intro video is gone). vite.config.ts keeps dropCrazyGamesScript (Android never loads the CrazyGames SDK), drops dropIntroVideo. .gitignore keeps dist-android AND dist-poki.
+- TitleScene.ts deleted (main removed the title screen). CONSEQUENCE: the LevelPlay banner (android-direct build) was shown ONLY on the title screen, so it now has NO placement (banner.show/hide have no caller). Owner decision needed: leave it out, or approve a new placement.
+Checks (this tree): tsc clean; vitest 1223 pass / 3 skipped; build, build:crazygames, build:android-play, build:android-direct all OK; dist-android has no sdk.crazygames.com script, browser builds still have it. `npx cap sync android` OK (3 plugins). cap sync ADDED capacitor-levelplay-ads to android/app/capacitor.build.gradle + android/capacitor.settings.gradle (the committed android project did not reference it) - separate commit, review it.
+NOT done / NOT verified: no Android SDK or Gradle in this sandbox, so NO APK was built (run `cd android && ./gradlew assembleDebug` locally, output android/app/build/outputs/apk/debug/); no real device, no real AdMob/LevelPlay ads, no touch/landscape check on a phone.
+
+# DONE, awaiting owner review (2026-12-05) - CrazyGames readiness fix: honour the platform's muteAudio (committed together with the 3 owner patches; NOT pushed)
+CrazyGames' SDK says a Full Implementation must respect game.settings.muteAudio and that it beats the in-game audio setting. Added: CrazyGames.platformMuted() / watchPlatformMute() (src/sdk/crazygames.ts, safe no-ops without the SDK), AudioSystem.setPlatformMuted() + isSilenced() (separate flag; master gain 0 if the player OR the platform muted, so the in-game button can never turn sound back on), main.ts connects them right after SDK init, MuteButton shows the strike-through while silenced. tests/platform_mute.test.ts (7). Checks: tsc clean, vitest 1127 pass / 3 skipped, build + build:crazygames OK; browser smoke with a mock SDK (muteAudio true): listener registered, no errors, button struck through. KNOWN GAP: the button does not redraw by itself if the platform changes mute mid-game (it updates on the next tap); sound itself follows at once. NOT touched on purpose (audit minors): gameplayStop on window blur, gameplayStart firing under the welcome card, ads off in build:crazygames, 236 tracked dist-poki files. NOT tested: real CrazyGames SDK.
+# Also in this commit: the 3 owner patches (all-in-one = presubmission-cleanup + restaurant-loading), see the note below.
+
+# DONE, awaiting owner review (2026-12-05) - 3 owner patches applied on main, NOT committed (staged only)
+Applied all-in-one.patch (= presubmission-cleanup + restaurant-loading; applying the two separately fails on PizzaScene.ts, so the all-in-one was used and every added line of both was verified present). Adds: src/build/debugTools.ts (+tests/debug_tools.test.ts), RestaurantLoadScene + restaurantArt + artPrefetch (+tests/restaurant_loading.test.ts), removes unused logo_chef_rush.webp and its assets.json entry, .gitignore dist-poki, small edits to roomFx/windowVideo/BootScene/LocalAnalytics/package.json. Checks: tsc clean, vitest 1120 pass / 3 skipped, build + build:crazygames OK. Not browser-tested yet (audit continues against this build).
+
+# DONE, awaiting owner review (2026-12-05) - Smaller sticky note, kitchen chef bubble hidden, Taco doubled pans fixed (branch fix/note-size-chef-bubble-taco-pans, merged into main 2026-12-05)
+1) Taco pans doubled when cooking: the kitchen picture now has four painted pans (stove patch) and the game draws a pan sprite over each one while it cooks; the two back pan sprites were still lifted 17 px (old stove art) and the back-right one sat 18 px right of its painted pan, so each showed twice. Fix (src/views/TacoViews.ts, drawing only): BACK_PAN_LIFT removed (pan, food in pan, and timer ring keep their positions via BACK_RING_LIFT), PAN_VIEW_DX = [0,0,0,-0.0145] shifts everything drawn for the back-right pan (pan, food, ring, steam, flights; spot()) onto its painted pan. Tap zones and data/taco.json are NOT changed. 2) OrderNote.ts: SCALE 0.65 (paper, tap area, badge, panel offsets); CORNER_NOTE.half 40 -> 30. Applies to diner, Taco and Pizza. 3) ChefBubble.ts: CHEF_BUBBLE_VISIBLE = false hides the diner's kitchen chef and his speech bubble (set true to bring back); ChefTalk logic untouched; the 'chef' texture is now unused on screen but still loaded. tests/note_chef_pans.test.ts added.
+
+# DONE, awaiting owner review (2026-12-04) - New chef artwork on the greeting and recipe-unlock cards (branch feat/new-chef-art, merged into main 2026-12-05)
+StoryCard (src/views/Popups.ts) is the one popup for welcome / login-bonus cards and the Diner, Taco and Pizza recipe-unlock cards. It now shows the owner's chef via new asset 'chef_card' (public/assets/art/chef_card.webp, data/assets.json): the supplied 1230x1278 transparent PNG resized with a premultiplied Lanczos filter to 480x499 (same aspect, lossless webp, 140 KB; a 1230 px texture shrunk to ~200 px in the game would look jagged), fitted by contain scaling into a 220x236 box at (-242, 20) on the card, clear of the title text at x = -130. Card layout, timing and animation unchanged. The old 'chef' texture (assets/art/chef.webp) is KEPT because ChefBubble.ts (the in-kitchen chef bubble) still uses it; StoryCard no longer references it. tests/chef_card.test.ts added. Checked in browser (1280x698, 2x): welcome, Pizza welcome (tall card), Margherita and Chicken soft taco recipe cards: chef whole, no overlap with text or Continue.
+
+# DONE, awaiting owner review (2026-12-04) - Cover-image loading screen; intro video + title screen removed (branch feat/cover-loading-screen, merged into main 2026-12-04 together with feat/taco-stove-note-options-window)
+Startup is now Boot (cover + progress bar) -> Game directly; ?debug&taco / ?debug&pizza unchanged; returning players load their save as before. BootScene loads public/assets/loading/cover.webp (lossless copy of the supplied 1672x941 PNG, pixel-identical) first, scales it to cover 1280x698 (src/game/startup.ts coverScale, centred, ~11 px cropped top and bottom), bar at the bottom on a dark pill with a cream edge, shown full for one frame before the hand-over; CrazyGames loadingStart (main.ts) / loadingStop (BootScene) unchanged. The big title text was dropped because the cover already has the title. Removed: TitleScene, public/assets/intro/* (video + 3 art files), title_* in data/assets.json, INTRO_VIDEO_ENABLED, dropIntroVideo (vite.config.ts), tools/make_title_art.py, tests/title.test.ts; chooseFirstScene lost 'Title' and skipTitle. Tests: new tests/loading_screen.test.ts, startup/crazygames_build/pizza_wiring updated. tsc clean, vitest 1097 pass, build + crazygames build ok. Browser (1280x698): cover + bar screenshot, new player/?debug/?debug&taco/?debug&pizza/returning (level 4 kept) all land correctly, no video element. NOT tested: real CrazyGames SDK, real phone.
+
+# DONE, awaiting owner review (2026-12-04) - Taco Truck window video replaced with the owner's clip (not committed)
+Source: video_20261204_142909_edit.mp4 (1280x720, 24 fps, 7.67 s, 8 MB, had an AAC track; storm over graveyard/haunted house; Gemini sparkle mark bottom-right). Used the existing WindowVideo system (behind gameplay at depth 0.9, still first, muted, paused when tab hidden, destroyed on scene shutdown), so no scene code changed. Assets in public/assets/taco/window/: window_loop.mp4 (484 KB) + .webm (245 KB), both 960x294, 24 fps, 7.17 s (172 frames), no audio; window_still.webp (17 KB, frame 6). Crop: y 110..502 of 720 (excludes the sparkle). Loop: first/last frames differ (lightning, clouds) but brightness matches, so the last 12 frames (172..183) crossfade into the first 12 (cut chosen after a flash decay). tacoWindow.ts thunder flashes now [2.17, 3.71, 6.04] s. Checked in browser: one muted video at a time across Taco<->Diner switches, still shown with the video blocked, tsc/vitest (1100)/build pass. Old clip stays in git history.
+
+# DONE, awaiting owner review (2026-12-04) - Corner sticky note (Spooky Diner + Taco) and Options dropdown
+Spooky Diner and Taco Truck note now pinned in the far-right wall corner (CORNER_NOTE 1228,264 (smaller, 65%) in src/game/orderNote.ts); Pizza note unchanged at (95,540). MenuButtons is now one 3-line 'Options' button (1232,190) that drops a panel to its LEFT with Shop / Recipe Book / Restaurants (NEW/UP badges on the rows, red dot on Options); closes on pick, outside tap or re-tap; keys B/R/T unchanged. MENU_BUTTON_RECTS is now just the Options button; MENU_PANEL_RECT exported. Test hook menuOpen() on __chefRush/__taco/__pizza. tests/cornerNote.test.ts added. Gotcha: MenuButtons must not use Phaser at runtime (type-only import) or the node tests that import it fail. Checked in browser (1280x698): open/close/outside tap in all three kitchens.
+
+# DONE, awaiting owner review (2026-12-04) - Order sticky note in every kitchen (diner, Taco Truck, Pizza Place)
+Owner request: a small sticky note in a kitchen corner; tap it to see which recipes the waiting customers still want cooked and how many (burger type, taco type, pizza type...), ice cream and drinks excluded. Built: src/game/orderNote.ts (pure tally: waiting customers, undelivered items; diner uses a name table, Taco/Pizza use dishDef names and skip non-dishes = drinks), src/views/OrderNote.ts (note + red count badge + paper panel, read-only, never touches game state), wired in GameScene (1120,255), TacoScene (1118,270), PizzaScene (95,540); test hooks orderNote() on __chefRush/__taco/__pizza; tests/orderNote.test.ts. Gotcha: a container's own hit area is offset here and the first tap can lose to another interactive object, so the note uses an invisible rectangle plus a by-position tap catch with a per-tap dedupe. NOT done: the note does not hide behind overlays/popups, and burger/taco counts are for waiting customers only (items of happy/angry customers are not counted).
+
+# DONE, awaiting owner review (2026-12-04) - Taco stove: mockup pans pasted into background (branch fix/taco-stove-top)
+tools/taco_source/paste_mockup_stove.py pastes the stove box of the Gemini kitchen mockup (4 painted pans) into kitchen_front.webp (replaces the earlier paint_stove.py result). TacoViews.sync now hides the idle base pan (setVisible(baseFrame !== 0)) so the game draws a pan only while it holds food; cooking pans are drawn over the painted ones. Not checked in a browser: painted vs sprite pan alignment while cooking may show a slight double edge.
+
+# DONE, awaiting owner review (2026-12-04) - Taco stove top repainted (merged into main 2026-12-04)
+The stove top was a flat dark fill where the painted pans were removed. tools/taco_source/paint_stove.py repaints only the stove-top polygon of kitchen_front.webp: steel top with sheen and centre seam, four soft burner glows like the mockup under the pan zones, and it tiles clean slats over the two dark fan smudges in the vent above. Window alpha untouched. Original kept as tools/taco_source/kitchen_front_before_stove.webp (re-run the script from it). Not checked in the browser; pans are drawn over the burners in game, so only rings and flames around the pan edges show.
+# DONE, awaiting owner review (2026-12-04) - Pizza Place: plated pizzas from the owner's 3D pizza sheet (branch feat/new-3d-kitchens)
+Owner screenshot of the latest preview: plated/board pizzas still use the old flat cartoon pizza_plated atlas, not the 3D sheet they supplied (tools/pizza_source/pizza_sheet_3d.webp, 12 pizzas on green). Plan: tools/make_pizza_plated_from_sheet.py keys the green, crops the 12 pizzas, writes public/assets/pizza/atlases/pizza_plated.webp + atlas.json (same frame names, same body ratio, 359x260 frames). Mapping: cheese r1c1, pepperoni r1c2, mushroom r1c3, veggie r2c1, margherita r2c2, supreme r3c1, hawaiian r3c2, bbq_chicken r3c3, white r4c1, spicy r4c3 (spinach r4c2 and 2nd margherita unused). Then typecheck/tests/screenshot at 1500x835. No merge.
+DONE: new pizza_plated atlas built from the sheet (tools/make_pizza_plated_from_sheet.py). tsc clean, pizza tests 165 pass; browser at 1500x835 with four plates full: sheet pizzas centred, fit the plates, no overlap. Float (2026-12-04, owner request): plated pizzas now float like the diner's served food (ItemView.markReady): landing bounce, 3 px bob on a 1.8 s cycle (staggered per plate), contact shadow stays on the plate; no glow. PizzaViews.syncPlates. NOT changed: board/prep pizza art (pizza_prep) and order-bubble icons (pizza_icons) are still the old flat set.
+# DONE, awaiting owner review (2026-12-04) - Pizza + Taco window videos (branch feat/new-3d-kitchens, patch only, not pushed)
+Done: supplied pizza_background.mp4 -> Pizza Place window, taco_background.mp4 -> Taco Truck window. Re-encoded each as a cropped band the shape of its glass (Pizza 960x346 from 5% down, Taco 960x294 from 10% down; Gemini sparkle falls outside), mp4 + webm + still webp in public/assets/<restaurant>/window/. Set animated back on (removed animated:false) in pizzaWindow.ts and tacoWindow.ts; Taco windowToArt band height 0.545. Sound: pizza_ambience / taco_ambience are now 9 s seamless beds made from each clip's own audio with the thunder rumble filtered out (highpass), and pizza_thunder / taco_thunder are one roll cut from each clip. WindowVideo plays the thunder only now and then (random 40-90 s gap like the Diner's storms, first one after 25 s), right after a lightning flash in the loop (config.thunder.flashes); ?storm in the URL forces one every 8 s. AudioSystem.playThunder/preloadThunder take an optional clip name. tests/roomFxMath.test.ts covers flashCrossed. Sound quality not heard (no audio device here): check the bed levels by ear. tsc clean, vitest 1093 pass / 3 skipped, build OK.
+Open: Taco haunted overlays (data/taco.json haunted.moon, pumpkins, mansion windows) were measured on the old painted window, so Full Moon and combo lights may not line up with the new video; needs a playtest or re-measure. Loops are not seamless (10 s clip, hard cut at the end). Browser playback not checked.
+
+# IN PROGRESS (2026-12-02) - Fix failing tests on main 5050a37 (branch fix/tests-after-pizza-taco-changes)
+Found: main fails typecheck, build and 40 tests (14 files) after the Taco progression (b8b38da) and Pizza two-oven/four-plate (c4544eb) commits; tests were not updated.
+Plan: per test decide outdated expectation vs real regression; fix real regressions in code, update outdated tests; rerun typecheck/test/build/build:crazygames. Owner approved git ops (2026-12-02).
+
+# READY FOR PLAYTEST (2026-12-02) - Diner retention patch (owner supplied), branch feat/retention from main c274132
+Plan: apply the supplied patch (hand-place hunks that do not apply), update affected tests, run typecheck/test/build/build:crazygames, browser check. No commit/push/merge without owner approval.
+Earlier status (superseded): patch applied. Typecheck, build, build:crazygames pass. Tests 1092 pass, 3 skipped, 4 FAIL on real patch defects (left failing on purpose):
+ (1) seats drop 3 -> 2 at Lv 6; (2) arrivals slow down at Lv 3; (3) VIPs appear Lv 7-9, vanish Lv 10-13, return Lv 14; (4) story cards (Lv 7/9/14) no longer match.
+ Also seen in code: Haunted Fever toast/sound repeats on every fast serve at max combo. Next: owner decides whether to fix these.
+ Owner said fix (2026-12-01): Lv3-4 arrival gap, Lv6 seats, VIP Lv10-13, story cards, Fever toast/sound on entry only, Lv3 unlock line. In progress.
+ DONE (2026-12-02): all fixes applied; npm test 1097 pass / 3 skipped; typecheck, build, build:crazygames pass. This supersedes the "4 FAIL" status above. Owner approved commit and push to feat/retention (2026-12-02); not merged into main.
+ Open: arrivals relax to 4-8 s at Lv 5 when the 3rd seat arrives; Lv 9 and Lv 14 have no unlock line. Needs a hands-on playtest.
+Note: the Diner patience bar fix (c274132, bar drawn above its opaque frame) is already on main. Android branches still have that bug.
+
+# STATUS (2026-11-27) - Recovery 1.0 completion pass results
+Branch: `recovery/1.0`. Latest code commit at this status update: `f7473d15fc1d5860a6a783290169e9546d161aa2`. No changes were made to `main`; no merge, deployment, or CrazyGames submission was performed.
+
+## M3 follow-ups
+- Added persistent seen-progress fields for the Diner, Taco Truck and Pizza Place. A NEW marker appears on the Recipe Book button after a new dish/menu unlock and clears when that restaurant's book is opened. Old saves seed the seen markers from existing progress, avoiding false NEW badges.
+- Taco Truck and Pizza Place Recipe Books now show the next menu dish target and XP remaining to the next menu update.
+- Automated tests/builds pass. The badge's visual appearance and Recipe Book paging on a real mobile touch screen still need owner QA.
+
+## M4 on-device analytics
+- Added `src/telemetry/LocalAnalytics.ts` and `docs/LOCAL_ANALYTICS.md`.
+- Stores aggregate counters and foreground active time in browser localStorage only. No network calls, third-party trackers, player identifiers, names, emails, or raw event history.
+- Tracks session starts/ends, active time, restaurant entries, global levels, restaurant menu steps, Recipe Book opens, dish deliveries, completed orders, closures and reopens.
+- Debug/test sessions are excluded; a local console export/reset helper is available as `window.__chefRushAnalytics`.
+- Analytics writes are batched to avoid synchronous storage writes on every delivery.
+
+## M5 measured optimization
+- Added a manifest-based lazy image loader and moved seven burger-variant images (220,380 bytes / 215.2 KiB) from eager to lazy loading.
+- The Diner preloads them at Lv 9, one level before the variants unlock at Lv 10.
+- Eager manifest images fell from 2,671,267 bytes (2.55 MiB) to 2,450,887 bytes (2.34 MiB), an 8.3% reduction in eager image bytes. The total package is not smaller; these images are fetched later.
+- Current build sizes and measurement limitations are recorded in `docs/PERFORMANCE_REPORT.md`.
+- FPS, heap/memory, network waterfall and phone loading measurements remain unverified because no real-device profiling was performed.
+
+## M6 automated regression
+Latest code verification: GitHub Actions run [45927213836](https://github.com/dhavalwork97-jpg/Spooky-Diner-Rush/actions/runs/45927213836), commit `f7473d15fc1d5860a6a783290169e9546d161aa2`.
+- `npm test`: 91 test files passed, 1 skipped; 1,062 tests passed, 3 skipped.
+- `npm run build`: passed.
+- `npm run build:crazygames`: passed.
+- CrazyGames build uploaded as a GitHub Actions artifact only; it was not submitted to CrazyGames.
+
+## Owner QA still required
+- M1 burger visuals: stacked burger appearance, order-bubble icons, level-up card and Recipe Book icons.
+- M3 NEW marker visual check and mobile touch/paging check for the Recipe Book.
+- Ghost swap: verify the lilac ghost's happy-leave/laughing clip in live gameplay.
+- M5: profile load time, FPS and memory on a real phone; confirm Lv 9 preloading makes the Lv 10 art ready without missing visuals.
+- M6: manual normal-build and CrazyGames runtime smoke tests on target browsers/devices.
+- The previously noted Diner content gaps at Lv 13, 17, 18 and 19 remain a content/design decision; no dishes were invented to fill them.
+
+## Environment note
+The owner-provided ZIP enabled local source inspection. A local `npm ci` attempt did not finish in the sandbox, so the successful GitHub Actions run is the authoritative automated test/build result. Browser and physical-device checks were not available here.
+
+
+# DONE, awaiting owner review (2026-11-27) - Recovery 1.0 M3: progression UI (branch recovery/1.0, previous commit a7b6c8c)
+Done: src/game/nextUnlock.ts (nextUnlock, recipeProgress, levelUpHints), diner Recipe Book now paged (5 per page) with 'N more Lv' on locked dishes, orange outline on the next unlock and a summary line; level-up card shows 'Next at Lv N: ...' and 'N XP to Lv M' (panel grows; Taco/Pizza cards unchanged), tests/next_unlock.test.ts. Fixed: the old diner book had no paging, so dishes after the first ~4.5 were unreachable. tsc clean, vitest 1057 passed, build OK. Browser: book pages (Lv 6 and Lv 15) and level-up card (Lv 9, 11, 20, 50) seen. Follow-up completed 2026-11-27: added the persistent NEW badge and Taco/Pizza next-step hints. Mobile touch check of Recipe Book paging remains owner QA. M4, M5 and M6 follow-ups are recorded in the status section above. No merge to main.
+
+# DONE, awaiting owner review (2026-11-26) - Ghost swap: removed blue_yeti, pink_fuzz, mummy_ghost; added lilac_ghost (branch recovery/1.0, M2 = e7e1842)
+Done: art in public/assets/customers/lilac_ghost (calm = curious, upset = tired, angry = angry, happy leave = laughing; 466 KB total vs 4.6 MB before), tools/make_lilac_ghost_art.py, customerMotion.ts, KitchenState (look count 10, unlock Lv 1 and 3), data/assets.json, tests. tsc clean, vitest 1049 passed, build OK. Browser check at Lv 4: calm, tired and angry clips show, same size as the mint ghost, no console errors. NOT seen live: the happy-leave (laughing) clip. Unused supplied sheets (sad, shocked, confused, excited, loving) are not shipped; the originals are in the owner's zip. Next: M3 UI, M4 analytics, M5 perf, M6 regression. No merge to main.
+
+# DONE, awaiting owner review (2026-11-26) - Recovery 1.0 M2: smooth XP + Pizza Place unlock Lv 30 -> 20 (branch recovery/1.0, M1 = 003eded)
+Done: data/xp.json levelXp table Lv 1-15 (src/game/config.ts xpForLevel, validate.ts), data/pizza.json unlockLevel 20, tests (progression smooth-curve tests, xp_validate, pizza_data, xp_pace report). Numbers: docs/RECOVERY_M2_PACE.md. tsc clean, vitest 1053 passed, build OK. Next: owner reviews; M3 UI (recipe book, next unlock, level-complete info), M4 on-device analytics, M5 perf, M6 regression. No merge to main.
+
+# DONE, awaiting owner review (2026-11-26) - Recovery 1.0 M1: diner burger variants (branch recovery/1.0)
+Art from owner (Gemini), keyed from baked-in checkerboard (scipy flood fill) and exported to public/assets/art/: cheeseburger_cooked, garden_burger_cooked, deluxe_burger_cooked (360 px icons), prep_toppings_tray (540x308). Not registered or wired yet. Tray placement test on kitchen_full: centre x .4065 W, y .568 H, width ~.092 W (covers the pink mold, teal bowl stays above as decor).
+Plan: dishes cheeseburger (cheese), garden burger (onion+pickle, no cheese), deluxe (cheese+onion+pickle) built from the existing layer art; Prep station (Lv 10) gets a handler to add cheese/onion/pickle layers; icons in order bubble; unlock Lv 10/12/15 (to confirm with level plan); data in recipes.json; save migration (none expected); tests.
+DESIGN (decided): variants are extra layers placed BEFORE lettuce, tapped like lettuce/tomato: sequences cheeseburger = bun_bottom,patty,cheese,lettuce,tomato,bun_top; garden_burger = ...,patty,onion,pickle,lettuce,tomato,bun_top; deluxe_burger = ...,patty,cheese,onion,pickle,lettuce,tomato,bun_top. Plain burger flow unchanged (auto-closes at tomato). Kind is set when the burger closes. New ItemKinds cheeseburger/garden_burger/deluxe_burger (Lv 10/12/15). Orders: pick from base list, a 'burger' pick re-rolls among unlocked burger-family kinds (burger share of orders stays 1/6). Diner items come from dinerRamp rows (Taco/Pizza borrowed levelDef is NOT changed). Prep zone split into cheese_tray (Lv 10), onion_tray + pickle_tray (Lv 12) over the tray overlay. cheese/onion/pickle art set lazy:false (eager, ~70 KB) + 4 new files registered (~150 KB); lazy loading is an M5 item. Bots in tests/helpers/bot.ts and tests/sim.test.ts must build variants. Also fix: 'Four customers at once' unlock text moves Lv 13 -> Lv 11 (the diner ramp moved the 4th seat).
+Steps done so far: art exported (not committed yet). Coding in this order: config+data, KitchenState, zones+scene+views, recipe book, bots, tests, sims.
+STATUS: M1 code + data + art finished. tsc clean, vitest 1045 passed / 2 skipped, vite build OK. Browser: tray placement checked in screenshots, tray taps reach the real handlers, no page errors. NOT visually verified: the stacked burger look (ItemView.layerY), order-bubble icons, level-up card text, recipe-book icons (scripted click flow too timing-fragile; needs a manual play at Lv 10-15 via /?debug&level=15). Gaps: diner Lv 13, 17, 18, 19 have no new content. Next: owner reviews M1, then M2 (XP smoothing), M3 UI, M4 on-device analytics, M5 perf (lazy-load the new art), M6 regression. No merge to main.
+
+# IN PROGRESS (2026-11-26) - Recovery 1.0 (owner brief file 9c7b9787-attachment.txt), branch recovery/1.0 from main 617cec2
+Brief = 6 milestones (M0 audit -> M6 regression); report after each; NO merge/deploy/CrazyGames submission without approval; do not start big code changes before M0 audit is accepted.
+M0 DONE: docs/RECOVERY_AUDIT.md. Findings: only 1 baseline failure (balance_upgrades slow test, 5 s timeout; fixed with explicit 60 s timeout, no check weakened); the 2 assertion failures from CI do not reproduce locally (no CI log access). Taco/Pizza already have own menu tracks + 2-serve intros; diner has no new dish Lv 9-29; catalogue has 26 recipe moments vs 49+ levels so 'new recipe every level' needs a decision; XP Lv 8->9 jumps +64%; no analytics exist.
+OWNER ANSWERS (2026-11-26): diner = Mix (variants with existing art first, other unlock types on the rest, list needed art); analytics = on-device only; diner-late-ramp = included (merged into recovery/1.0, typecheck OK).
+M1 scouting: finished burger layer art exists (cheese, onion, pickle in public/assets/art, style matches) but NO tray for them in the diner kitchen art: the Prep station zone (Lv 10, label 'Toppings', no handler) shows a teal bowl + pink-filled tray. Burger layers today: bun_bottom, patty, lettuce, tomato, bun_top (data/recipes.json). Dish icons for order bubbles would also be needed. No placeholders allowed (project rule), so new art or a code-built composite must be approved by owner.
+Next: owner picks art route, then build M1.
+
+# IN PROGRESS (2026-11-25) - Music v2: soft lofi, continuous, louder (branch feature/calm-music, v1 already pushed)
+Owner: v1 'doesnt feel good, too low; wants soft lofi continuous instrumental'.
+Plan: replace calmMusic.ts with src/systems/lofiMusic.ts: pure data (8-bar loop, ~74 bpm swung, jazzy 9th chords) + LofiPlayer class (ctx, out): warm e-piano chords, soft bass, kick/snare/hat from noise, long pads (no gaps), light melody, vinyl crackle loop, lowpass + compressor bus. AudioSystem.startMusic uses it; music gain scale raised (measure with an offline render, target RMS ~4x v1). Still NO files shipped. Also render a preview WAV for the owner (outside the repo).
+Steps done so far: DONE. lofiMusic.ts (data + LofiPlayer), AudioSystem uses it, music gain scale 0.25 -> 0.6, bus gain 2.4. Offline render (Chromium): peak 0.51, RMS 0.065, quietest second 0.04 (no gaps). tests/lofi_music.test.ts replaces calm_music.test.ts; suite green 1031. Preview WAV (outside repo) sent to owner. Not listened to by me. Not merged.
+
+# IN PROGRESS (2026-11-25) - Calm gameplay music, branch feature/calm-music (from main)
+Owner ask: calm music for gameplay. Finding: music already exists (AudioSystem.startMusic = fast 280 ms triangle arpeggio, synthesized, no files, started in all 3 scenes, music button + musicVolume setting exist).
+Plan: NO new asset files (keeps APK/browser size, no licence risk). New pure data src/systems/calmMusic.ts (slow ~60 bpm chord pads + sparse soft melody, 8-bar loop); AudioSystem.startMusic schedules it ahead on the audio clock with soft attack/release; same start/stop/pause/volume/mute hooks. Tests: calmMusic.test.ts (tempo, range, loop) + existing audio tests.
+Steps done so far: DONE. calmMusic.ts (data) + AudioSystem.startMusic/soft/scheduleBar; tests/calm_music.test.ts. Headless Chromium: music schedules with no page errors (not listened to by ear). No new files. To transfer: cherry-pick to release/poki and android branches with owner approval.
+
+# IN PROGRESS (2026-11-25) - Diner late-game ramp (Lv 11+), branch feature/diner-late-ramp (from main d5c5011)
+Owner: playing Lv 10+ needs no shop upgrades; wants it more interesting; asked to remove the max customer limit if that helps.
+Findings: diner has only 4 seat positions (SEATS_X in src/views/layout.ts) and a hard cap of 3 items per order (KitchenState.ts:485), so a bigger customer limit or bigger orders need new layout/art = NOT done. Difficulty is flat after Lv 12 (3 seats Lv 10-12, 4 seats from Lv 13, patience 34 -> 31, gaps barely move).
+Bot (no upgrades, fast) closes only 0.2-0.45/min at Lv 6-25.
+Plan (data only, data/progression.json): 4th seat at Lv 11 (was 13); patience and arrival gap shrink faster at Lv 11-20; afterLast steps/floors a bit steeper. No ad/reward/coin/XP change. Check: BALANCE_REPORT bot tables (none vs all upgrades) + full suite.
+Steps done so far: DONE. Ramp is a diner-only overlay (data/progression.json `dinerRamp` + `dinerLevelDef` in config.ts, used by KitchenState.levelInfo) because Taco/Pizza borrow the shared table (first try leaked into the Taco close-rate test). Suite green 1027; build OK. Bot fast, no upgrades, closes/min Lv 11-15 0.23->0.40, Lv 16-20 0.37->0.61; with all upgrades 0.25 / 0.46. Not committed, not merged. To transfer: cherry-pick to release/poki and android branches with owner approval.
+
+# IN PROGRESS (2026-11-25) - Chef's Choice (pick-one perks) + 2 new short events, branch feature/chefs-choice (from main)
+Owner approved ideas 3 and 5. Findings: surprise events ALREADY exist (8 shared in data/events.json + Taco/Pizza own); so item 5 = 2 data-only events (Midnight Rush, Golden Hour).
+Item 3 plan: data/choices.json (per restaurant 3 slots, 2 options each, effects = multipliers on existing Mods keys); src/game/choices.ts (pure: unlock by Lv, pick, applyChoices, clean);
+save field `choices` (key "restaurant:slot" -> option id); wrap mods at the 10 places mods are set (Game/Taco/Pizza scene create + after shop, ShopScene buys); ShopScene new 'Choices' tab (free to switch).
+Not touched: ads, reopen rewards, coin/XP economy numbers, upgrade prices. Tests: choices.test.ts.
+Steps done so far: DONE for Chef's Choice (choices.json, choices.ts, save field, 10 mods sites, Shop Choices tab, choices.test.ts; suite green 1020). Item 5: NOT added - events already exist (8 shared + taco own); adding shared events failed the Diner Lv10 pace sim and the "diner events untouched" guard, and Midnight Rush pushed the Taco bot close rate over 0.3. Needs owner decision + tuning.
+# IN PROGRESS (2026-11-25) - Pizza Place: ready side from the small oven goes onto the 3 plates, branch fix/pizza-small-oven-tap (from main)
+Owner report: a cooked item in the small oven only served if a customer had ordered it; otherwise tapping did nothing and it burned. Wanted: tap it and it moves to the 3 small plates beside the ice cream machine.
+Plan: state `plates` (3 slots, no burn) + tapTray('small'): ready -> serve if a customer ordered it, else put on a free plate; tapPlate/servePlate; zones plate_0..2 (action 'plate');
+drag from a plate to a customer; PizzaViews draws the dish on its plate; reopen clears plates; tests. Fryer unchanged (offer later). No economy/ads change.
+Steps done so far: DONE. plates state + zones plate_0..2 + view + drag + tutorial hint + tests (pizza_plates.test.ts); full suite green (1015); headless real-tap check OK. Fryer baskets unchanged.
+
+# IN PROGRESS (2026-11-25) - Faster early menu steps (Taco Truck + Pizza Place), branch feature/faster-early-menu (from main)
+Owner ask: early level-ups faster so the same single dish is not cooked many times. Finding: menu step 1 costs 1300 XP (global curve at Lv 15) with only 1 dish on the menu.
+Plan: new src/game/menuPace.ts with EARLY_STEP_XP_SCALE [0.25,0.4,0.55,0.7,0.85] (steps 1-5; later steps unchanged); stepXpNeeded (taco) and pizzaStepXpNeeded use it.
+Global Lv/XP/coins curve, diner, ads and rewards are NOT touched. pizzaMilestones is derived so it follows. Tests: new menuPace test; fix any exact-value tests.
+Steps done so far: DONE. menuPace.ts + tests (menu_pace.test.ts), taco_menu test updated; full suite green. Scales [0.3,0.5,0.7,0.85,1] (0.25-0.4 for step 1 failed the Taco bot close-rate test). To transfer: cherry-pick to release/poki, android-two-provider with owner approval.
+
 # STATUS (2026-11-23) - ALL spec parts done on feature/pizza-place (A1-A7, C, B1-B8, D, E, G). Final regression table is at the end of docs/progress.md. Nothing in progress. Not merged to main (needs owner approval).
 
 
@@ -1037,3 +1195,65 @@ DONE, committed: blue_yeti, pink_fuzz, mummy_ghost (calm/upset/angry/happy clips
 Pacing finding (NO XP change made): first minute already fast (Lv2 ~22 s, Lv3 ~60 s). Slow zone is Lv 8-10 (Lv 9 XP cliff 500->820; Taco at ~11 min). Smoothing it needs the Lv-20 pace floor in tests/sim_late.test.ts lowered (owner approval).
 Not done: real-device memory test; regulars using new looks.
 Merged origin/main (943ebeb) into android-two-provider locally: TacoViews = main's version; TacoScene = main's art + Android ads door (ads, reopenWithAd). Not pushed. APK not built here.
+
+## 2026-12-02 fix/tests-after-pizza-taco-changes - STATUS (uncommitted)
+- Root cause: c4544eb (Pizza two ovens + 4 plates) was merged from a STALE PizzaScene and dropped main features: SceneLifecycle (AdBreakController, DebugSaveGuard, handleSceneBlur, portrait block), LocalAnalytics, withChoices, Recipe Book NEW badge, next-menu hint, window video, cancelDrag on close, tip double-count fix. It also dropped rushCoins/rushServed/rushTotal reset in PizzaKitchenState.reopen().
+- Fix: src/scenes/PizzaScene.ts = c4544eb~1 version + the redesign hunks re-applied (plateReady/platesFull, small oven, plate-only serving, new texts, "Pizza Level N"). Restored the rush resets in reopen().
+- Tests updated to the new pizza-only design (no sides/fryer/ice, 1 item per order, plates): pizza_plates (rewritten), pizza_combo, pizza_perfect, pizza_rush, pizza_extras, pizza_kitchen, pizza_sim, pizza_data; Taco/pace expectations updated to owner's local-progression design: menu_pace, taco, taco_sim, taco_variety.
+- To check by eye (owner): Pizza window video alignment with the new pizza_back.webp.
+
+
+## 2026-12-03 feat/pizza-oven-tap-and-art
+- Applied patch 3/4 (tap an empty oven loads the board pizza; story card grows with text; tests/pizza_oven_tap.test.ts) and 4/4 (painted 3/4-view pizza_plated atlas for baked pizzas) on top of main 7c5f933. Both applied cleanly; typecheck, 1086 tests, both builds pass. Not yet eyeballed in a browser.
+## 2026-12-03 chore/remove-extra-decor (uncommitted)
+- Owner request: remove the "tree" (Golden plant, Lv 14 chest prize) and the unnecessary decor. Owner chose: remove perk-less decor only.
+- Removed from data/decor.json: golden_skeleton_plant, clock, bunting, runner. Lv 14 chest now gives its 350 coins only (decorId dropped). Removed dx_golden_skeleton_plant from data/assets.json and its webp. Kept all perk decor (cobweb, jack-o'-lantern, candle string, bat garland, lucky lantern, haunted portrait) so economy/perks are unchanged.
+- Tests updated: decor_perks, diner_art (22 sprites). Old saves that own a removed id are ignored by code (ownedDecor filters by existing items).
+
+
+## 2026-12-03 feat/restaurant-sticky-note
+- Restaurants screen: code-drawn yellow sticky note with red pin on the Taco Truck card (CARD_NOTES in src/scenes/RestaurantSelectScene.ts), matching the owner Gemini mock. Display only; nothing else changed. Checked in Chromium.
+
+## 2026-12-03 chore/remove-all-decor
+- Owner: remove decor from the Spooky Diner (after the perk-less pieces went, the remaining 6 perk pieces too). data/decor.json items now []; Shop hides the Decor tab when there is none; no chest gives decor (coins only); removed the 6 dx decor assets + webp (diner extras sprites 22 -> 16). The decor rules/code and old saves stay (old decor ids ignored). Decor +2
+## 2026-12-03 chore/remove-all-decor
+- Owner: remove decor from the Spooky Diner (after the perk-less pieces went, the remaining 6 perk pieces too). data/decor.json items now []; Shop hides the Decor tab when there is none; no chest gives decor (coins only); removed the 6 dx decor assets + webp (diner extras sprites 22 -> 16). Decor rules/code and old saves stay (old decor ids are ignored). The +2% decor perks are gone, so no decor bonus remains. validateDecor now allows an empty list. Tests: decor/decor_perks use tests/fixtures/decor_items.json (the old 6 pieces) to keep covering the rules.
+
+## 2026-12-03 feat/pizza-plates-hover
+- Applied patch 5/6 (round plates baked into the Pizza background, painted prep steps pizza_prep atlas, 3D toppings) and 6/6 (cooked pizzas hover over their plates: bob, shadow, ready glow, bounce-in) on top of main 9c2596a.
+- Owner change on top of 6/6: make the plated pizza feel like the Diner's served food (ItemView): bounce-in, then a 110 ms squash-and-stretch on landing (PizzaPicture.setSquish), a gentle ~3 px bob (1.8 s swing, same as the diner), a flat contact shadow that shrinks/fades while it is lifted, and the pulsing glow (gold perfect, orange/red as it overcooks). All in PizzaViews.syncPlates; reduce-motion keeps it still.
+- Checked in Chromium with ?test&debug (plated cheese pizza shows lifted with shadow and glow). Not checked on a phone.
+
+## 2026-12-03 IN PROGRESS feat/pizza-visual-upgrade (plan, written before editing)
+1. Pizza Place: (a) table/front counter clipping fix + 4 plates fully visible; (b) plated pizza = plate inner size, centred, tiny gap, subtle shadow only, NO glow ring / beam / big float; (c) tap built pizza on a board: brick oven if a slot is free, else small oven (tapBoard fallback); (d) oven doors open/close again (door sprites were dropped in c4544eb: ovenBig/ovenSmall never created).
+2. Taco Truck (separate branch feat/taco-smooth-station): smooth the lower-left green ingredient station texture in the background image only (no layout change). Full 3D repaint needs new Gemini art - cannot be generated here.
+3. Verify in browser, tests, both builds; do not merge without approval.
+
+- DONE (feat/pizza-visual-upgrade): tapBoard small-oven fallback + tests; plated pizza now sits in plate inner area (tiny hover, subtle shadow, glow ring removed). Finding: table/front-counter 'clipping' is baked into pizza_back.webp (cabinets run off the image bottom); canvas uses Phaser FIT so nothing is cropped by code. Needs new art to change.
+- NEXT: oven door sprites (brick + small pizza oven), then Taco branch.
+
+- DONE: oven doors restored. New door-only sheets public/assets/pizza/sheets/oven_big_door.webp / oven_small_door.webp (cropped door area of each frame) laid over the painted ovens (OVEN_DOORS in PizzaViews.ts, measured on the 1679px art; NOTE data/pizza.json art.width is 1536 so station/zone coords are in that space). Small door now driven by smallPizzaOven. Closed while cooking, opens when ready/empty.
+- NEXT: Taco branch feat/taco-smooth-station.
+## 2026-12-03 feat/taco-smooth-station
+- DONE: lower-left green ingredient station in public/assets/taco/background/kitchen_front.webp smoothed (green body pixels only; outlines, trays, lime tray, sauce bowl, layout untouched). No code changes. A full 3D repaint of the Taco kitchen needs new Gemini art.
+
+## 2026-12-03 IN PROGRESS feat/new-3d-kitchens (plan, written before editing)
+User supplied new Gemini art for Pizza + Taco (2752x1536). Plan: (1) save as new webp backgrounds (front = art with window glass cut out so customers show; back = art with window scene); remove Gemini sparkle watermark (bottom-right); (2) update window video/still rects to the new window openings; (3) re-align tap zones (data/pizza.json, data/taco.json) and the oven door boxes to the new art; (4) browser check at 1500x835 both restaurants; tests + both builds; push, no merge without approval.
+
+- DONE feat/new-3d-kitchens: new Gemini art in for Pizza (pizza_back/front/thumb) and Taco (kitchen_street_back/front/thumb), 2752x1536. Front layers have the window glass cut out; window is now the static painted scene (WindowVideoConfig.animated=false; old window loop/still files unused). Gemini sparkle watermark removed; painted pans + serving-counter plates (Taco) and painted patience bars (Pizza) removed from the art because the game draws those. Zones re-aligned in data/pizza.json (boards, plates, oven slots) and data/taco.json (griddle, pans, tortillas, toppings, steam, pass slots, cups, bin, oven slots, haunted moon/pumpkins/mansion windows). Pizza door boxes and Taco OVEN_DOOR_BOX refit. Test tweaks: moon x bound, taco oven painted casing numbers.
+- NOT DONE: Taco stove top is a flat dark fill where painted pans were (empty-burner art would be better, re-run in Gemini); window animation loop removed (needs a new video to match art).
+
+- DONE: plated pizza enlarged to match the approved mockup (body ~90% of plate width: plateD = zone width*0.86, picture squash 0.5 to match the flatter plates in the new art). Checked with all four plates full: centred, no overlap, plate rim visible, subtle shadow.
+
+## 2026-12-04 IN PROGRESS feat/new-3d-kitchens (plan, written before editing)
+User supplied two patches: window-videos.patch (new window loops + ambience audio + windowVideo changes) and pizza-3d-plated-sheet.patch (plated pizzas from the owner's 3D sheet + float tuning). The second replaces my uncommitted plated-atlas rebuild (public/assets/pizza/atlases/pizza_plated.webp + tools/make_plated_from_sheet.py), so I drop mine and apply the patches instead. Steps: (1) git apply --check both against this branch; (2) apply plated-sheet patch, fix conflicts with my 0.86/0.5 plate sizing in PizzaViews.ts; (3) apply window-videos patch, reconcile with my animated:false flag + new window rects; (4) tests, both builds, browser check, push. No merge to main without approval.
+
+## Window-videos patch applied (2026-12-04)
+- Applied 52e86c39-window-videos.patch: new window loops/stills, pizza+taco ambience and thunder, roomFxMath/windowVideo/AudioSystem. It removed my temporary `animated:false` flags, so windows are animated again. tsc, vitest (1093) and both builds pass.
+- Not yet checked on a real phone or in CrazyGames.
+
+## Remaining items pass (2026-12-04)
+- Plates redraw when the dish changes (dish added to PizzaPicture signature). Order-bubble icons rebuilt from the 3D plated art (tools/make_pizza_icons_from_plated.py).
+- New audio files checked: decode fine, not silent. Real listening still to do on a device.
+- NOT done, needs new art from the owner: Taco stove (flat dark fill) and Taco oven door (old video sheet; position already fitted).
+- Next: merge feat/new-3d-kitchens into main (owner approved 12:08).

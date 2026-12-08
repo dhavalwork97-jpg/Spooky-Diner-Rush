@@ -26,7 +26,7 @@ const bakedCheese = (k: PizzaKitchenState) => {
   k.sendToOven(b);
   k.update(10);
   k.tapOven(0);
-  k.boards[b].item!.perfect = false; // keep the money maths plain; perfect tips have their own tests
+  k.plates[k.plates.findIndex((p) => p !== null)]!.perfect = false; // keep the money maths plain; perfect tips have their own tests
   if (k.event) k.event.remaining = rush.duration; // baking takes game time: keep the rush open
   return b;
 };
@@ -87,9 +87,9 @@ describe('delivery rush in the kitchen', () => {
     start(k);
     cheeseTickets(k);
     const rep = k.reputation;
-    const b = bakedCheese(k);
+    bakedCheese(k);
     k.events.length = 0;
-    expect(k.serveBoard(b)).toBe(true);
+    expect(k.tapPlate(k.plates.findIndex((p) => p !== null))).toBe(true);
     expect(k.coins).toBe(36);
     expect(k.streak).toBe(0);
     expect(k.combo).toBe(0);
@@ -102,8 +102,8 @@ describe('delivery rush in the kitchen', () => {
     start(k);
     cheeseTickets(k);
     const c = customer(k, ['cheese_pizza']);
-    const b = bakedCheese(k);
-    expect(k.serveBoard(b)).toBe(true);
+    bakedCheese(k);
+    expect(k.tapPlate(k.plates.findIndex((p) => p !== null))).toBe(true);
     expect(c.delivered[0]).toBe(true);
     expect(k.tickets.every((t) => !t.delivered[0])).toBe(true);
   });
@@ -112,7 +112,10 @@ describe('delivery rush in the kitchen', () => {
     start(k);
     cheeseTickets(k);
     const n = k.tickets.length;
-    for (let i = 0; i < n; i++) k.serveBoard(bakedCheese(k));
+    for (let i = 0; i < n; i++) {
+      bakedCheese(k);
+      k.tapPlate(k.plates.findIndex((p) => p !== null));
+    }
     const total = n * 36;
     expect(k.events.filter((e) => e.type === 'rushComplete')).toHaveLength(1);
     expect(k.coins).toBe(total + Math.round(total * rush.completeBonus));
@@ -121,10 +124,10 @@ describe('delivery rush in the kitchen', () => {
     const k = make();
     start(k);
     k.tickets.forEach((t) => (t.items = ['margherita']));
-    const b = bakedCheese(k);
-    expect(k.serveTicket(b, k.tickets[0].id)).toBe(false);
+    bakedCheese(k);
+    expect(k.tapPlate(k.plates.findIndex((p) => p !== null))).toBe(false);
     expect(k.coins).toBe(0);
-    expect(k.boards[b].item).not.toBeNull();
+    expect(k.plates.some((p) => p !== null)).toBe(true); // the pizza stays on its plate
     expect(k.tickets[0].mood).toBe('waiting');
   });
   it('unserved tickets expire when the rush ends, with no reputation penalty, and are then removed', () => {
@@ -171,6 +174,7 @@ describe('delivery rush in the kitchen', () => {
     let started = false;
     for (let i = 0; i < 400 && !started; i++) {
       k.event = null;
+      k.customers = []; // other events seat customers; an event only starts while at most one is waiting
       k.nextEventIn = 0;
       k.update(0.25);
       started = evId(k) === RUSH_ID;

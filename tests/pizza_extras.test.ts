@@ -93,12 +93,18 @@ const order = (k: PizzaKitchenState, items: string[]): PizzaCustomer => {
   k.customers.push(c);
   return c;
 };
-/** Serve a plain order of ice cream (needs no cooking) so an order completes. */
+/** Serve a plain order (one cheese pizza, baked and plated) so an order completes. */
 const serveIceOrder = (k: PizzaKitchenState) => {
-  const c = order(k, ['ice_cream']);
-  k.startIce();
-  k.update(8);
-  expect(k.serveIce(0, c.id)).toBe(true);
+  const c = order(k, ['cheese_pizza']);
+  const b = k.startPizza()!;
+  k.addIngredient('sauce:tomato', b);
+  k.addIngredient('cheese:mozzarella', b);
+  k.finishPizza(b);
+  k.sendToOven(b);
+  k.update(10);
+  k.tapOven(0);
+  expect(k.tapPlate(k.plates.findIndex((p) => p !== null))).toBe(true);
+  expect(c.delivered[0]).toBe(true);
 };
 const arrive = (k: PizzaKitchenState) => {
   k.customers.length = 0;
@@ -135,7 +141,7 @@ describe('pizza Daily Special in the kitchen', () => {
     const k = make(6, true);
     const dish = k.special!.dish;
     for (let i = 0; i < 3; i++) serveIceOrder(k);
-    const c = arrive(k);
+    arrive(k);
     const b = k.startPizza()!;
     const r = P.dishes.find((d) => d.id === dish)!.recipe!;
     for (const st of [`sauce:${r.sauce}`, `cheese:${r.cheese}`, ...r.toppings.map((t) => `topping:${t}`)]) k.addIngredient(st, b);
@@ -145,7 +151,7 @@ describe('pizza Daily Special in the kitchen', () => {
     k.tapOven(0);
     const coins0 = k.coins;
     k.events.length = 0;
-    expect(k.serveBoard(b, c.id)).toBe(true);
+    expect(k.tapPlate(k.plates.findIndex((p) => p !== null))).toBe(true);
     const done = k.events.find((e) => e.type === 'orderDone') as Extract<(typeof k.events)[number], { type: 'orderDone' }>;
     const sp = k.events.find((e) => e.type === 'specialDone') as Extract<(typeof k.events)[number], { type: 'specialDone' }>;
     expect(sp.bonus).toBe(Math.round(done.coins * defaultExtras.dailySpecial.bonus));

@@ -242,7 +242,7 @@ describe('events', () => {
 });
 
 describe('waves', () => {
-  it('cycles calm, build, rush, calm and scales arrivals', () => {
+  it('cycles build, rush, calm and scales arrivals', () => {
     const s = new KitchenState(undefined, undefined, 1);
     const names: string[] = [];
     for (let t = 0; t < 120; t += 1) {
@@ -250,8 +250,8 @@ describe('waves', () => {
       const n = s.wave.name;
       if (names[names.length - 1] !== n) names.push(n);
     }
-    expect(names).toEqual(['calm', 'build', 'rush', 'calm']);
-    s.clock = 70;
+    expect(names).toEqual(['build', 'rush', 'calm', 'build']);
+    s.clock = 40;
     expect(s.wave.gapMult).toBeLessThan(1);
   });
 });

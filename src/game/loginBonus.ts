@@ -1,13 +1,13 @@
 /**
  * Daily login bonus. A player who comes back on a new day gets a small coin gift; coming back on consecutive days walks through a
- * 3-day cycle (25 / 50 / 100 coins) and then starts the cycle again. Pure logic: the scene passes in today's date key
+ * 3-day cycle (40 / 80 / 150 coins) and then starts the cycle again. Pure logic: the scene passes in today's date key
  * (from `localDateKey`, the same helper the Daily Special uses), so tests can use any date.
  */
 
 /** Coins for day 1, 2 and 3 of the cycle. */
-export const LOGIN_REWARDS = [25, 50, 100] as const;
-/** The bonus (and its popup) waits until Lv 3: Lv 1-2 are the guided tutorial. */
-export const LOGIN_FROM_LEVEL = 3;
+export const LOGIN_REWARDS = [40, 80, 150] as const;
+/** The bonus (and its popup) waits until Lv 2 so even short first-day sessions hook Day 2. */
+export const LOGIN_FROM_LEVEL = 2;
 
 export interface LoginState {
   /** Local calendar day (YYYY-MM-DD) of the last visit that counted, or '' for never. */

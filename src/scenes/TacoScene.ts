@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
+import { withChoices } from '../game/choices';
 import { DailyGoalPlate } from '../views/DailyGoalPlate';
 import { DailyGoalSystem } from '../systems/DailyGoalSystem';
-import { startRestaurant } from './restaurantRoute';
+import { startRestaurant, TACO_ID } from './restaurantRoute';
+import { markRestaurantArtReady, scheduleRestaurantPrefetch } from './restaurantArt';
 import { fitBackground, logicalToNorm, type BackgroundPlacement } from '../kitchen/zones';
 import { TacoKitchenState, type TacoEvent } from '../game/taco/TacoKitchenState';
 import { defaultTacoConfig, type TacoZone } from '../game/taco/tacoConfig';
@@ -10,7 +12,7 @@ import { tacoRecipeEntries, TACO_BOOK_TIPS } from '../game/taco/tacoRecipes';
 import { TACO_TUTORIAL_ID, nextTacoHint, recipeIntro, tutorialDue } from '../game/taco/tacoTutorial';
 import { lessonDone, lessonMode, lessonShown, seedLearned } from '../game/taco/tacoLearning';
 import { tacoModsFor } from '../game/taco/tacoShop';
-import { clampStep } from '../game/taco/tacoMenu';
+import { clampStep, stepXpNeeded } from '../game/taco/tacoMenu';
 import { titleEarnedAt } from '../game/career';
 import type { RestaurantSelectData } from './RestaurantSelectScene';
 import type { BookRow, MasteryBookData, RecipeBookData } from './RecipeBookScene';
@@ -23,23 +25,29 @@ import { batSchedule } from '../game/spooky';
 import { makeRng } from '../game/rng';
 import { newlyEarned, track, type BadgeEvent } from '../game/badges';
 import { tacoBadges, tacoEvents, tacoHaunted, TACO_BAT_LANE } from '../game/taco/tacoExtras';
-import { SaveSystem } from '../systems/SaveSystem';
+import { SaveSystem, type SaveData } from '../systems/SaveSystem';
+import { AdBreakController, DebugSaveGuard, handleSceneBlur, isPortraitBlocked, shouldTickSimulation, type AdHost } from '../systems/SceneLifecycle';
+import { LocalAnalytics } from '../telemetry/LocalAnalytics';
 import { CrazyGames } from '../sdk/crazygames';
-import { ads } from '../ads';
-import { reopenWithAd } from '../game/reopenWithAd';
+import { ads, adSdk } from '../ads';
 import { loadTacoArt, sheetKey, spriteKey, TacoViews } from '../views/TacoViews';
 import { TacoCustomers } from '../views/TacoCustomers';
 import { Hud } from '../views/Hud';
 import { Ring } from '../views/Ring';
 import { MenuButtons, type MenuKind } from '../views/MenuButtons';
 import { MuteButton } from '../views/MuteButton';
+import { OrderNote } from '../views/OrderNote';
+import { CORNER_NOTE, dishOrderNote } from '../game/orderNote';
 import { EventBanner, LevelUpCard, Overlay, StoryCard, Toast } from '../views/Popups';
 import { TacoTutorialView } from '../views/TacoTutorialView';
 import { ParticlePool } from '../anim/ParticlePool';
 import { arcTo, flyCoins } from '../anim/fly';
 import { audio } from '../systems/AudioSystem';
+import { WindowVideo } from '../anim/windowVideo';
+import { TACO_WINDOW } from '../game/taco/tacoWindow';
 import { sfxFor } from '../views/TacoSounds';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from './BootScene';
+import { pageQuery } from '../build/debugTools';
 
 const FONT = 'Fredoka, "Baloo 2", system-ui, sans-serif';
 const SAVE_EVERY_MS = 5000;
@@ -86,10 +94,12 @@ type Drag = {
 export class TacoScene extends Phaser.Scene {
   private state!: TacoKitchenState;
   private bg!: BackgroundPlacement;
+  private windowVideo?: WindowVideo;
   private views!: TacoViews;
   private customers!: TacoCustomers;
   private fx!: ParticlePool;
   private hud!: Hud;
+  private orderNote!: OrderNote;
   private toast!: Toast;
   private banner!: EventBanner;
   private levelUpCard!: LevelUpCard;
@@ -112,10 +122,11 @@ export class TacoScene extends Phaser.Scene {
   private drag: Drag | null = null;
   private lastSave = 0;
   private panelOpen = false;
+  private paused = false;
+  private sceneAlive = false;
   private dailyPlate!: DailyGoalPlate;
-  /** An ad is loading or playing: the truck is frozen (same idea as the diner's `paused`). */
-  private adActive = false;
-  private adPending = false;
+  private readonly ads = new AdBreakController();
+  private readonly debugSave = new DebugSaveGuard<SaveData>();
 
   constructor() {
     super('Taco');
@@ -125,29 +136,40 @@ export class TacoScene extends Phaser.Scene {
     const a = defaultTacoConfig.art;
     this.load.image('taco_back', `${a.folder}/${a.back}.webp`);
     this.load.image('taco_front', `${a.folder}/${a.front}.webp`);
+    if (TACO_WINDOW.animated !== false) this.load.image(TACO_WINDOW.stillKey, TACO_WINDOW.stillFile);
     loadTacoArt(this, defaultTacoConfig);
     this.load.on('loaderror', (file: Phaser.Loader.File) => console.error(`Missing asset: ${file.key} (${file.url})`));
   }
 
   create(): void {
+    this.sceneAlive = true;
+    markRestaurantArtReady(this.game, TACO_ID);
+    scheduleRestaurantPrefetch(this, TACO_ID, () => this.state.level);
     this.panelOpen = false;
+    this.paused = false;
     this.drag = null;
     this.tutorialOn = false;
     this.lesson = null;
     this.lessonPauseUntil = 0;
-    this.adActive = false;
-    this.adPending = false;
+    this.ads.reset();
+    this.debugSave.reset();
     const a = defaultTacoConfig.art;
     this.bg = fitBackground(LOGICAL_WIDTH, LOGICAL_HEIGHT, a.width, a.height);
     const layer = (key: string, depth: number) =>
       this.add.image(this.bg.x, this.bg.y, key).setOrigin(0, 0).setDisplaySize(this.bg.width, this.bg.height).setDepth(depth).setName(key);
     layer('taco_back', 0);
+    // The night through the glass: a still of the scene, with the looping video over it (still only with reduced motion).
+    this.windowVideo = new WindowVideo(this, this.bg, SaveSystem.reduceMotion(), TACO_WINDOW);
     layer('taco_front', 20);
 
+    const analyticsQuery = pageQuery();
+    if (analyticsQuery.has('debug')) this.debugSave.capture(SaveSystem.data);
     const save = SaveSystem.data;
     this.state = new TacoKitchenState({ level: save.level, xp: save.xp, coins: save.coins, menuStep: save.tacoStep, menuXp: save.tacoXp, tacoServed: save.tacoServed });
+    LocalAnalytics.startSession(analyticsQuery.has('debug') || analyticsQuery.has('test') || analyticsQuery.has('testMode'));
+    LocalAnalytics.track('restaurant_entered', 'taco_truck');
     // The truck uses its own upgrades only (the diner's shop upgrades do not carry over).
-    this.state.mods = tacoModsFor(this.state.taco.upgrades, save.tacoOwned);
+    this.state.mods = withChoices(tacoModsFor(this.state.taco.upgrades, save.tacoOwned), 'taco', save.choices, this.state.level);
     this.applyDebugFlags();
 
     this.fx = new ParticlePool(this, 140);
@@ -170,9 +192,10 @@ export class TacoScene extends Phaser.Scene {
     this.chestCard = new ChestCard(this, this.fx, LOGICAL_WIDTH / 2, 360, 'chest_open');
     this.prepareExtrasArt();
     new MuteButton(this);
-    this.menuButtons = new MenuButtons(this, (k: MenuKind) => this.openPanel(k === 'shop' ? 'Shop' : k === 'book' ? 'RecipeBook' : 'RestaurantSelect'));
+    this.orderNote = new OrderNote(this, CORNER_NOTE.x, CORNER_NOTE.y, () => dishOrderNote(this.state), 'left', true);
+    this.menuButtons = new MenuButtons(this, (k: MenuKind) => this.openPanel(k === 'shop' ? 'Shop' : k === 'book' ? 'RecipeBook' : 'RestaurantSelect'), this.state.menuStep > SaveSystem.data.tacoBookSeenStep);
     this.tutorial = new TacoTutorialView(this, LOGICAL_WIDTH, LOGICAL_HEIGHT, () => (this.lesson ? this.endLesson(false) : this.finishTutorial('Tutorial skipped. The Recipe Book shows every recipe.')));
-    if (new URLSearchParams(location.search).has('debug') && !new URLSearchParams(location.search).has('nozones')) this.drawZones();
+    if (pageQuery().has('debug') && !pageQuery().has('nozones')) this.drawZones();
 
     this.startTutorial();
     this.claimMissedChests();
@@ -183,6 +206,7 @@ export class TacoScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-B', this.openShop, this);
     this.input.keyboard?.on('keydown-R', this.openBook, this);
     this.input.keyboard?.on('keydown-T', this.openRestaurants, this);
+    this.game.events.on(Phaser.Core.Events.BLUR, this.onBlur, this);
     this.lastSave = performance.now();
     CrazyGames.gameplayStart();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
@@ -198,7 +222,7 @@ export class TacoScene extends Phaser.Scene {
     };
     if (save.seenStory.includes(TACO_INTRO_ID)) return begin();
     save.seenStory.push(TACO_INTRO_ID);
-    SaveSystem.save();
+    this.saveNow();
     this.storyCard.show(
       { id: TACO_INTRO_ID, title: 'Welcome to the Taco Truck!', text: "Tap raw food to cook it, build each dish on a plate, then drag it to the customer. Let's make your first one!" },
       begin,
@@ -214,17 +238,20 @@ export class TacoScene extends Phaser.Scene {
     if (!save.seenStory.includes(TACO_TUTORIAL_ID)) save.seenStory.push(TACO_TUTORIAL_ID);
     // The first-visit guide teaches the menu's first dish(es): that counts as their lesson (finished) or as one showing (skipped).
     for (const d of this.state.taco.dishes.filter((x) => x.unlockStep <= 1)) save.tacoLessons = finished ? lessonDone(save.tacoLessons, d.id) : lessonShown(save.tacoLessons, d.id);
-    SaveSystem.save();
+    this.saveNow();
     this.toast.show(message);
   }
 
   override update(_time: number, delta: number): void {
+    LocalAnalytics.tick(delta);
     const real = Math.min(delta, 100) / 1000;
-    if (!this.storyCard.isShowing && !this.adActive) this.state.update(real * this.speed);
+    const portrait = isPortraitBlocked(window.innerWidth, window.innerHeight);
+    if (shouldTickSimulation({ paused: this.paused, portrait, storyShowing: this.storyCard.isShowing, adActive: this.ads.active })) this.state.update(real * this.speed);
     for (const e of this.state.drainEvents()) this.handle(e);
     this.views.sync();
     this.customers.sync();
     this.hud.update(this.state, real);
+    this.orderNote.update();
     this.dailyPlate.update(DailyGoalSystem.progress(), { dtMs: real * 1000, claimed: DailyGoalSystem.claimed, blocked: this.lessonBlocked() || this.tutorialOn });
     if (this.state.event) this.banner.update(this.state.event.remaining);
     if (this.state.event?.def.bat) this.bats.update(this.state.event.def.duration - this.state.event.remaining);
@@ -234,7 +261,7 @@ export class TacoScene extends Phaser.Scene {
 
     const s = this.state;
     const cooking = s.pans.filter((p) => p && p.phase !== 'burnt').length + s.ovens.filter((o) => o && o.phase !== 'burnt').length;
-    audio.setSizzle(this.panelOpen || s.closed ? 0 : Math.min(1, cooking / 2));
+    audio.setSizzle(this.paused || portrait || this.panelOpen || s.closed ? 0 : Math.min(1, cooking / 2));
     if (performance.now() - this.lastSave > SAVE_EVERY_MS) this.saveNow();
   }
 
@@ -289,11 +316,11 @@ export class TacoScene extends Phaser.Scene {
         this.customers.celebrate(e.customer);
         const at = this.customers.centerOf(e.customer);
         if (at) {
-          this.floatText(e.customer, `+${e.coins + e.tip}`);
-          flyCoins(this, this.hud.coinIcon, at, Math.min(6, 2 + Math.floor((e.coins + e.tip) / 25)));
+          this.floatText(e.customer, `+${e.coins}`);
+          flyCoins(this, this.hud.coinIcon, at, Math.min(6, 2 + Math.floor(e.coins / 25)));
         }
         this.badgeEvent({ type: 'serve', rush: e.rush, atMaxCombo: e.combo >= this.state.cfg.combo.maxCombo, duringMoon: this.state.event?.def.id === 'full_moon', regular: !!e.regular });
-        this.badgeEvent({ type: 'coins', amount: e.coins + e.tip });
+        this.badgeEvent({ type: 'coins', amount: e.coins });
         this.saveNow();
         this.finishTutorial('You served your first order! The Recipe Book shows every recipe.', true);
         break;
@@ -346,11 +373,14 @@ export class TacoScene extends Phaser.Scene {
         this.toast.show(`Streak bonus +${e.xp} XP`);
         break;
       case 'levelUp':
+        LocalAnalytics.track('level_reached', e.level);
         this.hud.badgePop();
         this.levelUpCard.show(e.level, e.coins, e.unlocks, titleEarnedAt(this.state.cfg, e.level)?.title);
         this.saveNow();
         break;
       case 'menuGrew': {
+        LocalAnalytics.track('menu_step_reached', `taco:${this.state.menuStep}`);
+        if (this.state.menuStep > SaveSystem.data.tacoBookSeenStep) this.menuButtons.setNewBadge(true);
         // A menu step often comes with a level-up: wait for that card, so the two never sit on top of each other.
         const msg = `New on the menu: ${e.added.join(', ')}`;
         if (this.levelUpCard.isShowing) this.time.delayedCall(2800, () => this.toast.show(msg));
@@ -360,6 +390,7 @@ export class TacoScene extends Phaser.Scene {
         break;
       }
       case 'closed':
+        LocalAnalytics.track('closed', 'taco_truck');
         this.endEventFx();
         this.haunted.setCombo(0, this.state.cfg.combo.maxCombo);
         this.endLesson(false, true);
@@ -378,6 +409,7 @@ export class TacoScene extends Phaser.Scene {
         );
         break;
       case 'reopened':
+        LocalAnalytics.track('reopened', 'taco_truck');
         this.overlay.hide();
         this.banner.hide();
         CrazyGames.gameplayStart();
@@ -390,41 +422,64 @@ export class TacoScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- ads (same flow as the diner's Closed screen)
 
-  /** The interstitial that comes before a normal Reopen. The ad network of this build decides if one is shown (its own spacing applies); `then` always runs. */
+  private isModalOpen(): boolean {
+    return this.storyCard.isShowing || this.levelUpCard.isShowing || this.chestCard.isShowing;
+  }
+
+  private adHost(): AdHost {
+    return {
+      sdk: adSdk,
+      pauseAudio: () => {
+        audio.setSizzle(0);
+        audio.pauseAll();
+      },
+      resumeAudio: () => audio.resumeAll(),
+      setPaused: (p) => {
+        this.paused = p;
+      },
+      isClosed: () => this.state.closed,
+      canResumeGameplay: () => !this.panelOpen && !this.overlay.visible && !this.isModalOpen(),
+      reopenFull: () => this.state.reopen(true),
+      setNoAdMessage: () => this.overlay.setSub('No ad available right now.\nYou can still reopen.'),
+      isAlive: () => this.sceneAlive,
+    };
+  }
+
+  /** The interstitial that comes before a normal Reopen. This build's ad network decides if one is shown (its own spacing applies); `then` always runs. */
   private breakAd(then?: () => void): void {
-    if (this.adActive || this.adPending) return;
-    this.adPending = true;
-    void ads.midgameAd(() => this.adStarted()).then((shown) => {
-      this.adPending = false;
-      if (shown) this.adEnded();
-      then?.();
-    });
+    void this.ads.breakAd(this.adHost(), then);
   }
 
   /** Rewarded reopen: the full reopen is granted only after the ad finished. */
   private reviveWithAd(): void {
-    if (this.adActive || this.adPending || !this.state.closed) return;
-    this.adPending = true;
-    void reopenWithAd(this.state, ads, {
-      onStart: () => this.adStarted(),
-      onAdOver: () => {
-        this.adPending = false;
-        if (this.adActive) this.adEnded();
+    void this.ads.reviveWithAd(this.adHost());
+  }
+
+  private onBlur(): void {
+    handleSceneBlur({
+      adActive: this.ads.active,
+      adPending: this.ads.pending,
+      paused: this.paused,
+      panelOpen: this.panelOpen,
+      closed: this.state.closed,
+      overlayVisible: this.overlay.visible,
+      modalOpen: this.isModalOpen(),
+      isClosed: () => this.state.closed,
+      isModalOpen: () => this.isModalOpen(),
+      setPaused: (p) => {
+        this.paused = p;
       },
-      onNoReward: () => this.overlay.setSub('No ad available right now.\nYou can still reopen.'),
+      cancelDrag: () => this.cancelDrag(),
+      pauseAudio: () => {
+        audio.setSizzle(0);
+        audio.pauseAll();
+      },
+      resumeAudio: () => audio.resumeAll(),
+      gameplayStop: () => CrazyGames.gameplayStop(),
+      gameplayStart: () => CrazyGames.gameplayStart(),
+      showPausedOverlay: (onResume) => this.overlay.show('Paused', '', 'Resume', onResume),
+      hideOverlay: () => this.overlay.hide(),
     });
-  }
-
-  private adStarted(): void {
-    this.adActive = true;
-    audio.pauseAll();
-    CrazyGames.gameplayStop();
-  }
-
-  private adEnded(): void {
-    this.adActive = false;
-    audio.resumeAll();
-    if (!this.state.closed) CrazyGames.gameplayStart();
   }
 
   // ---------------------------------------------------------------- tutorial
@@ -449,7 +504,7 @@ export class TacoScene extends Phaser.Scene {
   // ---------------------------------------------------------------- recipe lessons
 
   private lessonBlocked(): boolean {
-    return this.panelOpen || this.state.closed || this.overlay.visible || this.storyCard.isShowing || this.levelUpCard.isShowing || this.adActive;
+    return this.paused || this.panelOpen || this.state.closed || this.overlay.visible || this.storyCard.isShowing || this.levelUpCard.isShowing || this.ads.active;
   }
 
   /** Each frame: start the tutorial for a dish a customer has ordered (when none runs), or end it when nobody wants that dish any more. */
@@ -477,7 +532,7 @@ export class TacoScene extends Phaser.Scene {
     const def = this.state.dishDef(dish);
     if (!def) return;
     SaveSystem.data.tacoLessons = lessonShown(SaveSystem.data.tacoLessons, dish); // counted when it starts, so a reload never repeats it
-    SaveSystem.save();
+    this.saveNow();
     this.lesson = { dish, mode, active: mode === 'reminder' };
     if (mode === 'reminder') return void this.toast.show(`Quick reminder: ${def.name}`);
     const intro = recipeIntro(this.state.taco, def);
@@ -497,7 +552,7 @@ export class TacoScene extends Phaser.Scene {
       SaveSystem.data.tacoLessons = lessonDone(SaveSystem.data.tacoLessons, l.dish);
       this.toast.show(`${this.state.dishDef(l.dish)?.name ?? 'Recipe'} learned!`);
     } else if (!silent && l.active) this.toast.show('The Recipe Book shows every recipe.');
-    SaveSystem.save();
+    this.saveNow();
   }
 
   private onRecipeServed(dish: string, learned: boolean): void {
@@ -522,7 +577,7 @@ export class TacoScene extends Phaser.Scene {
 
   /** The player tapped a bat: the model pays the bag; show the bag falling and the coins flying in. */
   private tapBat(x: number, y: number): void {
-    if (this.panelOpen || this.adActive || this.storyCard.isShowing || this.chestCard.isShowing) return;
+    if (this.paused || this.panelOpen || this.ads.active || this.storyCard.isShowing || this.chestCard.isShowing) return;
     audio.unlock();
     this.lastBat = { x, y };
     if (this.state.catchBat() > 0) this.bats.caught(x, y);
@@ -530,7 +585,7 @@ export class TacoScene extends Phaser.Scene {
 
   /** The player tapped a window pumpkin: the model pays a couple of coins (or nothing while it rests). */
   private tapPumpkin(id: string): void {
-    if (this.panelOpen || this.adActive || this.storyCard.isShowing || this.chestCard.isShowing || this.state.closed) return;
+    if (this.paused || this.panelOpen || this.ads.active || this.storyCard.isShowing || this.chestCard.isShowing || this.state.closed) return;
     audio.unlock();
     this.state.tapPumpkin(id);
   }
@@ -650,8 +705,9 @@ export class TacoScene extends Phaser.Scene {
   private onTap(p: Phaser.Input.Pointer, over: unknown[]): void {
     audio.unlock();
     audio.startMusic();
-    if (over.length > 0 || this.adActive || this.panelOpen || this.state.closed || this.overlay.visible || this.storyCard.isShowing) return;
-    if (window.innerWidth < 900 && window.innerHeight > window.innerWidth * 1.1) return; // the "rotate your device" screen is up
+    audio.startAmbience(TACO_WINDOW.ambience);
+    if (over.length > 0 || this.paused || this.ads.active || this.panelOpen || this.state.closed || this.overlay.visible || this.storyCard.isShowing) return;
+    if (isPortraitBlocked(window.innerWidth, window.innerHeight)) return; // the "rotate your device" screen is up
     const n = logicalToNorm(p.worldX, p.worldY, this.bg);
     const z = hitTestTaco(defaultTacoConfig.zones, n.x, n.y, TAP_SLOP);
     if (!z) return;
@@ -753,15 +809,20 @@ export class TacoScene extends Phaser.Scene {
 
   /** Open the Shop, Recipe Book or restaurant list over the truck. The truck is paused until it closes. */
   private openPanel(key: 'Shop' | 'RecipeBook' | 'RestaurantSelect'): void {
-    if (this.panelOpen || this.state.closed || this.overlay.visible || this.storyCard.isShowing || this.levelUpCard.isShowing || this.chestCard.isShowing) return;
+    if (this.paused || this.panelOpen || this.state.closed || this.overlay.visible || this.storyCard.isShowing || this.levelUpCard.isShowing || this.chestCard.isShowing) return;
     this.cancelDrag();
     this.tutorial.hide();
     audio.setSizzle(0);
+    if (key === 'RecipeBook') {
+      LocalAnalytics.track('recipe_book_opened', 'taco_truck');
+      SaveSystem.data.tacoBookSeenStep = this.state.menuStep;
+      this.menuButtons.setNewBadge(false);
+    }
     this.saveNow();
     this.panelOpen = true;
     const onClose = () => {
       this.panelOpen = false;
-      this.state.mods = tacoModsFor(this.state.taco.upgrades, SaveSystem.data.tacoOwned); // a Shop purchase counts straight away
+      this.state.mods = withChoices(tacoModsFor(this.state.taco.upgrades, SaveSystem.data.tacoOwned), 'taco', SaveSystem.data.choices, this.state.level); // a Shop purchase counts straight away
       this.scene.resume();
     };
     const data: RestaurantSelectData & RecipeBookData & { taco?: { menuStep: number } } = {
@@ -773,12 +834,21 @@ export class TacoScene extends Phaser.Scene {
       rows: key === 'RecipeBook' ? this.recipeRows() : undefined,
       mastery: key === 'RecipeBook' ? this.masteryData() : undefined,
       badges: key === 'RecipeBook' ? { defs: tacoBadges, stats: SaveSystem.data.tacoStats, have: SaveSystem.data.tacoBadges } : undefined,
-      tips: key === 'RecipeBook' ? TACO_BOOK_TIPS : undefined,
+      tips: key === 'RecipeBook' ? `${TACO_BOOK_TIPS}\n${this.nextMenuHint()}` : undefined,
     };
     this.scene.launch(key, data);
     // The Taco scene is registered after the panels, so without this they would open underneath it.
     this.scene.bringToTop(key);
     this.scene.pause();
+  }
+
+  /** A short, current target for the Taco Truck's separate menu progression. */
+  private nextMenuHint(): string {
+    const nextStep = this.state.menuStep + 1;
+    if (nextStep > 10) return 'Every Taco Truck recipe is now on the menu.';
+    const next = [...this.state.taco.dishes, ...this.state.taco.drinks].find((d) => d.unlockStep === nextStep);
+    const remaining = Math.max(0, stepXpNeeded(this.state.cfg, this.state.menuStep) - this.state.menuXp);
+    return `${next ? `Next up: ${next.name}. ` : 'More recipes are coming. '}${remaining} XP to the next menu update.`;
   }
 
   /** The Taco Truck's real recipes for the Recipe Book, straight from the kitchen's own data. */
@@ -813,6 +883,7 @@ export class TacoScene extends Phaser.Scene {
   }
 
   private saveNow(): void {
+    if (!this.debugSave.canSave()) return;
     SaveSystem.data.level = this.state.level;
     SaveSystem.data.xp = this.state.xp;
     SaveSystem.data.coins = this.state.coins;
@@ -824,7 +895,9 @@ export class TacoScene extends Phaser.Scene {
   }
 
   private cleanup(): void {
-    this.saveNow();
+    this.sceneAlive = false;
+    this.ads.reset();
+    if (!this.debugSave.restore(SaveSystem.data) && this.state) this.saveNow();
     this.dailyPlate?.destroy();
     this.input.off('pointerdown', this.onTap, this);
     this.input.off('pointermove', this.onMove, this);
@@ -832,6 +905,7 @@ export class TacoScene extends Phaser.Scene {
     this.input.keyboard?.off('keydown-B', this.openShop, this);
     this.input.keyboard?.off('keydown-R', this.openBook, this);
     this.input.keyboard?.off('keydown-T', this.openRestaurants, this);
+    this.game.events.off(Phaser.Core.Events.BLUR, this.onBlur, this);
     this.cancelDrag();
     this.tutorial.destroy();
     this.storyCard.destroy();
@@ -843,6 +917,9 @@ export class TacoScene extends Phaser.Scene {
     this.fx.destroy();
     audio.setSizzle(0);
     audio.stopMusic();
+    audio.stopAmbience();
+    this.windowVideo?.destroy();
+    this.windowVideo = undefined;
     CrazyGames.gameplayStop();
   }
 
@@ -852,7 +929,7 @@ export class TacoScene extends Phaser.Scene {
    * Nothing here runs in a normal game.
    */
   private applyDebugFlags(): void {
-    const q = new URLSearchParams(location.search);
+    const q = pageQuery();
     if (!q.has('debug')) return;
     const num = (k: string): number | null => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : null);
     const step = num('step');
@@ -881,7 +958,7 @@ export class TacoScene extends Phaser.Scene {
 
   /** Test hooks, only when the page is opened with ?test (like the diner's). */
   private exposeTestHooks(): void {
-    if (!new URLSearchParams(location.search).has('test')) return;
+    if (!pageQuery().has('test')) return;
     (window as unknown as { __taco?: unknown }).__taco = {
       state: this.state,
       tap: (id: string) => {
@@ -889,6 +966,8 @@ export class TacoScene extends Phaser.Scene {
         if (z) tapZone(this.state, z);
       },
       menuButtons: () => this.menuButtons.positions(),
+      menuOpen: () => this.menuButtons.isOpen,
+      orderNote: () => ({ open: this.orderNote.isOpen, lines: this.orderNote.lines }),
       openShop: () => this.openShop(),
       openRecipeBook: () => this.openBook(),
       openRestaurants: () => this.openRestaurants(),

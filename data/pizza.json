@@ -8,95 +8,56 @@
   "settings": {
     "boards": 3,
     "ovenSlots": 2,
-    "smallOvenSlots": 2,
-    "fryerBaskets": 2,
-    "iceLanes": 3,
-    "seats": 5,
-    "maxOrderSize": 3,
-    "arrivalGapMult": 1.15
+    "smallOvenSlots": 0,
+    "fryerBaskets": 0,
+    "iceLanes": 0,
+    "seats": 3,
+    "maxOrderSize": 1,
+    "arrivalGapMult": 1.1,
+    "plateSlots": 4
   },
   "levelProgression": {
-    "note": "Display only (restaurant unlock screen and menu progress). Recipes unlock by Pizza menu step, never by global Lv.",
+    "note": "Restaurant unlocks at player Lv 30 for 3,000 coins. The milestones below are Pizza-local levels and start at Level 1.",
     "milestones": [
       {
-        "lv": 30,
-        "text": "Pizza Place opens (3,000 coins)"
+        "lv": 1,
+        "text": "Cheese pizza"
       },
       {
-        "lv": 31,
-        "text": "Cheese Pizza"
+        "lv": 2,
+        "text": "Margherita pizza"
       },
       {
-        "lv": 32,
-        "text": "Margherita Pizza"
+        "lv": 3,
+        "text": "Pepperoni pizza"
       },
       {
-        "lv": 33,
-        "text": "Garlic Bread"
+        "lv": 4,
+        "text": "Mushroom pizza"
       },
       {
-        "lv": 34,
-        "text": "Pepperoni Pizza"
+        "lv": 5,
+        "text": "Veggie pizza"
       },
       {
-        "lv": 35,
-        "text": "Fries"
+        "lv": 6,
+        "text": "Hawaiian pizza"
       },
       {
-        "lv": 36,
-        "text": "Mushroom Pizza"
+        "lv": 7,
+        "text": "BBQ chicken pizza"
       },
       {
-        "lv": 37,
-        "text": "Cheesy Breadsticks"
+        "lv": 8,
+        "text": "Spicy pizza"
       },
       {
-        "lv": 38,
-        "text": "Veggie Pizza"
+        "lv": 9,
+        "text": "Supreme pizza"
       },
       {
-        "lv": 39,
-        "text": "Ice Cream"
-      },
-      {
-        "lv": 40,
-        "text": "Hawaiian Pizza"
-      },
-      {
-        "lv": 41,
-        "text": "Chicken Wings"
-      },
-      {
-        "lv": 42,
-        "text": "BBQ Chicken Pizza"
-      },
-      {
-        "lv": 43,
-        "text": "Cinnamon Twists"
-      },
-      {
-        "lv": 44,
-        "text": "Spicy Pizza"
-      },
-      {
-        "lv": 45,
-        "text": "Advanced sauce and topping combinations"
-      },
-      {
-        "lv": 46,
-        "text": "Supreme Pizza"
-      },
-      {
-        "lv": 47,
-        "text": "Advanced custom pizza orders"
-      },
-      {
-        "lv": 48,
-        "text": "White Pizza"
-      },
-      {
-        "lv": 49,
-        "text": "Full recipe combinations and advanced customer orders"
+        "lv": 10,
+        "text": "White pizza"
       }
     ]
   },
@@ -131,10 +92,10 @@
     "avoidDuplicateInOrder": true
   },
   "kindWeights": {
-    "pizza": 3,
-    "side": 1,
-    "fried": 1,
-    "dessert": 1
+    "pizza": 1,
+    "side": 0,
+    "fried": 0,
+    "dessert": 0
   },
   "timed": {
     "pizza": {
@@ -154,10 +115,59 @@
       "burnWindow": 5
     }
   },
-  "custom": { "fromStep": 5, "chance": [0.1, 0.12, 0.15, 0.18, 0.2, 0.22], "maxToppings": [1, 1, 2, 2, 3, 3], "countWeights": [[1], [0.6, 0.4], [0.4, 0.35, 0.25]], "basePrice": 26, "toppingPrice": 7, "sauceExtra": 3, "cheeseExtra": 4, "xpBase": 32, "xpPerTopping": 5, "excludeToppings": ["fresh_mozzarella"] },
-  "dailySpecial": { "fromStep": 2 },
-  "perfectBake": { "share": 0.5, "tipFraction": 0.1 },
-  "comboMeal": { "coinBonus": 0.25, "xpBonus": 0.25 },
+  "custom": {
+    "fromStep": 5,
+    "chance": [
+      0.1,
+      0.12,
+      0.15,
+      0.18,
+      0.2,
+      0.22
+    ],
+    "maxToppings": [
+      1,
+      1,
+      2,
+      2,
+      3,
+      3
+    ],
+    "countWeights": [
+      [
+        1
+      ],
+      [
+        0.6,
+        0.4
+      ],
+      [
+        0.4,
+        0.35,
+        0.25
+      ]
+    ],
+    "basePrice": 26,
+    "toppingPrice": 7,
+    "sauceExtra": 3,
+    "cheeseExtra": 4,
+    "xpBase": 32,
+    "xpPerTopping": 5,
+    "excludeToppings": [
+      "fresh_mozzarella"
+    ]
+  },
+  "dailySpecial": {
+    "fromStep": 2
+  },
+  "perfectBake": {
+    "share": 0.5,
+    "tipFraction": 0.1
+  },
+  "comboMeal": {
+    "coinBonus": 0.25,
+    "xpBonus": 0.25
+  },
   "ice": {
     "fillSeconds": 5
   },
@@ -197,29 +207,6 @@
           "cost": 2000,
           "value": 1.4,
           "step": 9
-        }
-      ]
-    },
-    {
-      "id": "fast_fryer",
-      "name": "Fast Fryer",
-      "description": "Fries and wings cook faster.",
-      "mod": "fryerSpeed",
-      "tiers": [
-        {
-          "cost": 400,
-          "value": 1.1,
-          "step": 2
-        },
-        {
-          "cost": 800,
-          "value": 1.2,
-          "step": 5
-        },
-        {
-          "cost": 1300,
-          "value": 1.3,
-          "step": 8
         }
       ]
     },
@@ -293,29 +280,6 @@
       ]
     },
     {
-      "id": "quick_scoop",
-      "name": "Quick Scoop",
-      "description": "Ice cream fills faster.",
-      "mod": "pourSpeed",
-      "tiers": [
-        {
-          "cost": 300,
-          "value": 1.2,
-          "step": 2
-        },
-        {
-          "cost": 600,
-          "value": 1.4,
-          "step": 5
-        },
-        {
-          "cost": 1000,
-          "value": 1.65,
-          "step": 8
-        }
-      ]
-    },
-    {
       "id": "tip_jar",
       "name": "Tip Jar",
       "description": "Fast serves earn bigger tips.",
@@ -333,7 +297,7 @@
         },
         {
           "cost": 1500,
-          "value": 2.0,
+          "value": 2,
           "step": 9
         }
       ]
@@ -591,15 +555,6 @@
       "icon": "pizza_icon_margherita_pizza"
     },
     {
-      "id": "garlic_bread",
-      "name": "Garlic bread",
-      "kind": "side",
-      "unlockStep": 2,
-      "price": 14,
-      "xp": 20,
-      "icon": "garlic_bread"
-    },
-    {
       "id": "pepperoni_pizza",
       "name": "Pepperoni pizza",
       "kind": "pizza",
@@ -616,16 +571,6 @@
       "icon": "pizza_icon_pepperoni_pizza"
     },
     {
-      "id": "fries",
-      "name": "Fries",
-      "kind": "fried",
-      "unlockStep": 3,
-      "price": 12,
-      "xp": 18,
-      "icon": "fries",
-      "basket": 0
-    },
-    {
       "id": "mushroom_pizza",
       "name": "Mushroom pizza",
       "kind": "pizza",
@@ -640,15 +585,6 @@
         ]
       },
       "icon": "pizza_icon_mushroom_pizza"
-    },
-    {
-      "id": "cheesy_breadsticks",
-      "name": "Cheesy breadsticks",
-      "kind": "side",
-      "unlockStep": 4,
-      "price": 16,
-      "xp": 22,
-      "icon": "cheesy_breadsticks"
     },
     {
       "id": "veggie_pizza",
@@ -669,15 +605,6 @@
       "icon": "pizza_icon_veggie_pizza"
     },
     {
-      "id": "ice_cream",
-      "name": "Ice cream",
-      "kind": "dessert",
-      "unlockStep": 5,
-      "price": 14,
-      "xp": 20,
-      "icon": "ice_cream"
-    },
-    {
       "id": "hawaiian_pizza",
       "name": "Hawaiian pizza",
       "kind": "pizza",
@@ -695,16 +622,6 @@
       "icon": "pizza_icon_hawaiian_pizza"
     },
     {
-      "id": "chicken_wings",
-      "name": "Chicken wings",
-      "kind": "fried",
-      "unlockStep": 6,
-      "price": 20,
-      "xp": 26,
-      "icon": "wings",
-      "basket": 1
-    },
-    {
       "id": "bbq_chicken_pizza",
       "name": "BBQ chicken pizza",
       "kind": "pizza",
@@ -720,15 +637,6 @@
         ]
       },
       "icon": "pizza_icon_bbq_chicken_pizza"
-    },
-    {
-      "id": "cinnamon_twists",
-      "name": "Cinnamon twists",
-      "kind": "side",
-      "unlockStep": 7,
-      "price": 16,
-      "xp": 22,
-      "icon": "cinnamon_twists"
     },
     {
       "id": "spicy_pizza",
@@ -787,8 +695,8 @@
     "folder": "assets/pizza/background",
     "back": "pizza_back",
     "front": "pizza_front",
-    "width": 1679,
-    "height": 937
+    "width": 1536,
+    "height": 857
   },
   "customerWindow": {
     "slots": [
@@ -832,308 +740,262 @@
     {
       "id": "dough_tray",
       "action": "dough",
-      "x": 0.1668,
-      "y": 0.6937,
-      "width": 0.1042,
-      "height": 0.0662
+      "x": 0.152,
+      "y": 0.695,
+      "width": 0.105,
+      "height": 0.15
     },
     {
       "id": "sauce_tomato",
       "action": "sauce",
       "arg": "tomato",
-      "x": 0.0727,
-      "y": 0.4696,
-      "width": 0.0476,
-      "height": 0.0694
+      "x": 0.07,
+      "y": 0.455,
+      "width": 0.05,
+      "height": 0.09
     },
     {
       "id": "sauce_bbq",
       "action": "sauce",
       "arg": "bbq",
-      "x": 0.1263,
-      "y": 0.4696,
-      "width": 0.0476,
-      "height": 0.0694
+      "x": 0.125,
+      "y": 0.455,
+      "width": 0.05,
+      "height": 0.09
     },
     {
       "id": "sauce_garlic",
       "action": "sauce",
       "arg": "garlic",
-      "x": 0.1799,
-      "y": 0.4696,
-      "width": 0.0476,
-      "height": 0.0694
+      "x": 0.179,
+      "y": 0.455,
+      "width": 0.05,
+      "height": 0.09
     },
     {
       "id": "sauce_hot",
       "action": "sauce",
       "arg": "hot",
-      "x": 0.2335,
-      "y": 0.4696,
-      "width": 0.0465,
-      "height": 0.0694
+      "x": 0.231,
+      "y": 0.455,
+      "width": 0.05,
+      "height": 0.09
     },
     {
       "id": "cheese_mozzarella",
       "action": "cheese",
       "arg": "mozzarella",
-      "x": 0.2716,
-      "y": 0.6937,
-      "width": 0.053,
-      "height": 0.0768
+      "x": 0.271,
+      "y": 0.695,
+      "width": 0.055,
+      "height": 0.075
     },
     {
       "id": "cheese_white",
       "action": "cheese",
       "arg": "white",
-      "x": 0.2585,
-      "y": 0.7748,
-      "width": 0.0548,
-      "height": 0.0758
+      "x": 0.259,
+      "y": 0.77,
+      "width": 0.056,
+      "height": 0.08
     },
     {
       "id": "topping_pepperoni",
       "action": "topping",
       "arg": "pepperoni",
-      "x": 0.2996,
-      "y": 0.4568,
-      "width": 0.0673,
-      "height": 0.0768
+      "x": 0.3,
+      "y": 0.458,
+      "width": 0.064,
+      "height": 0.078
     },
     {
       "id": "topping_mushroom",
       "action": "topping",
       "arg": "mushroom",
-      "x": 0.3681,
-      "y": 0.4568,
-      "width": 0.0631,
-      "height": 0.0768
+      "x": 0.368,
+      "y": 0.458,
+      "width": 0.064,
+      "height": 0.078
     },
     {
       "id": "topping_olive",
       "action": "topping",
       "arg": "olive",
-      "x": 0.4342,
-      "y": 0.4568,
-      "width": 0.0637,
-      "height": 0.0768
+      "x": 0.434,
+      "y": 0.458,
+      "width": 0.064,
+      "height": 0.078
     },
     {
       "id": "topping_bell_pepper",
       "action": "topping",
       "arg": "bell_pepper",
-      "x": 0.5003,
-      "y": 0.4568,
-      "width": 0.0608,
-      "height": 0.0768
+      "x": 0.5,
+      "y": 0.458,
+      "width": 0.064,
+      "height": 0.078
     },
     {
       "id": "topping_red_onion",
       "action": "topping",
       "arg": "red_onion",
-      "x": 0.5634,
-      "y": 0.4568,
-      "width": 0.0608,
-      "height": 0.0768
+      "x": 0.566,
+      "y": 0.458,
+      "width": 0.06,
+      "height": 0.078
     },
     {
       "id": "topping_jalapeno",
       "action": "topping",
       "arg": "jalapeno",
-      "x": 0.6266,
-      "y": 0.4568,
-      "width": 0.0518,
-      "height": 0.0768
+      "x": 0.628,
+      "y": 0.458,
+      "width": 0.062,
+      "height": 0.078
     },
     {
       "id": "topping_basil",
       "action": "topping",
       "arg": "basil",
-      "x": 0.2865,
-      "y": 0.5379,
-      "width": 0.0709,
+      "x": 0.286,
+      "y": 0.54,
+      "width": 0.066,
       "height": 0.08
     },
     {
       "id": "topping_ham",
       "action": "topping",
       "arg": "ham",
-      "x": 0.3585,
-      "y": 0.5379,
-      "width": 0.0661,
+      "x": 0.357,
+      "y": 0.54,
+      "width": 0.066,
       "height": 0.08
     },
     {
       "id": "topping_pineapple",
       "action": "topping",
       "arg": "pineapple",
-      "x": 0.4306,
-      "y": 0.5379,
-      "width": 0.0613,
+      "x": 0.429,
+      "y": 0.54,
+      "width": 0.066,
       "height": 0.08
     },
     {
       "id": "topping_chicken",
       "action": "topping",
       "arg": "chicken",
-      "x": 0.5009,
-      "y": 0.5379,
-      "width": 0.0655,
+      "x": 0.5,
+      "y": 0.54,
+      "width": 0.066,
       "height": 0.08
     },
     {
       "id": "topping_spinach",
       "action": "topping",
       "arg": "spinach",
-      "x": 0.5694,
-      "y": 0.5379,
-      "width": 0.0619,
+      "x": 0.568,
+      "y": 0.54,
+      "width": 0.066,
       "height": 0.08
     },
     {
       "id": "topping_fresh_mozzarella",
       "action": "topping",
       "arg": "fresh_mozzarella",
-      "x": 0.6373,
-      "y": 0.5379,
-      "width": 0.053,
+      "x": 0.637,
+      "y": 0.54,
+      "width": 0.066,
       "height": 0.08
     },
     {
       "id": "board_1",
       "action": "board",
       "index": 0,
-      "x": 0.3311,
-      "y": 0.7236,
-      "width": 0.0989,
-      "height": 0.1067
+      "x": 0.342,
+      "y": 0.705,
+      "width": 0.098,
+      "height": 0.14
     },
     {
       "id": "board_2",
       "action": "board",
       "index": 1,
-      "x": 0.4348,
-      "y": 0.7236,
-      "width": 0.0989,
-      "height": 0.1067
+      "x": 0.45,
+      "y": 0.705,
+      "width": 0.098,
+      "height": 0.14
     },
     {
       "id": "board_3",
       "action": "board",
       "index": 2,
-      "x": 0.5378,
-      "y": 0.7236,
-      "width": 0.0983,
-      "height": 0.1067
+      "x": 0.56,
+      "y": 0.705,
+      "width": 0.098,
+      "height": 0.14
     },
     {
-      "id": "oven_slot_1",
+      "id": "plate_1",
+      "action": "plate",
+      "index": 0,
+      "x": 0.6919,
+      "y": 0.6996,
+      "width": 0.09,
+      "height": 0.077
+    },
+    {
+      "id": "plate_2",
+      "action": "plate",
+      "index": 1,
+      "x": 0.7916,
+      "y": 0.7,
+      "width": 0.09,
+      "height": 0.077
+    },
+    {
+      "id": "plate_3",
+      "action": "plate",
+      "index": 2,
+      "x": 0.7036,
+      "y": 0.7782,
+      "width": 0.09,
+      "height": 0.077
+    },
+    {
+      "id": "plate_4",
+      "action": "plate",
+      "index": 3,
+      "x": 0.812,
+      "y": 0.7785,
+      "width": 0.09,
+      "height": 0.077
+    },
+    {
+      "id": "brick_oven_slot_1",
       "action": "oven",
       "index": 0,
-      "x": 0.7362,
-      "y": 0.4482,
-      "width": 0.0643,
-      "height": 0.1281
+      "x": 0.7335,
+      "y": 0.44,
+      "width": 0.064,
+      "height": 0.12
     },
     {
-      "id": "oven_slot_2",
+      "id": "brick_oven_slot_2",
       "action": "oven",
       "index": 1,
-      "x": 0.8017,
-      "y": 0.4482,
-      "width": 0.0631,
-      "height": 0.1281
+      "x": 0.7985,
+      "y": 0.44,
+      "width": 0.064,
+      "height": 0.12
     },
     {
-      "id": "small_oven",
+      "id": "small_oven_pizza",
       "action": "small_oven",
-      "x": 0.8934,
-      "y": 0.4749,
-      "width": 0.1024,
-      "height": 0.1206
-    },
-    {
-      "id": "tray_breadsticks",
-      "action": "side",
-      "arg": "cheesy_breadsticks",
-      "x": 0.0012,
-      "y": 0.762,
-      "width": 0.0619,
-      "height": 0.0886
-    },
-    {
-      "id": "tray_garlic_bread",
-      "action": "side",
-      "arg": "garlic_bread",
-      "x": 0.0643,
-      "y": 0.762,
-      "width": 0.0453,
-      "height": 0.0886
-    },
-    {
-      "id": "tray_cinnamon_twists",
-      "action": "side",
-      "arg": "cinnamon_twists",
-      "x": 0.1114,
-      "y": 0.762,
-      "width": 0.0292,
-      "height": 0.0886
-    },
-    {
-      "id": "tray_fries",
-      "action": "fryer",
-      "arg": "fries",
       "index": 0,
-      "x": 0.031,
-      "y": 0.6937,
-      "width": 0.0583,
-      "height": 0.0662
-    },
-    {
-      "id": "tray_wings",
-      "action": "fryer",
-      "arg": "wings",
-      "index": 1,
-      "x": 0.0911,
-      "y": 0.6937,
-      "width": 0.0685,
-      "height": 0.0598
-    },
-    {
-      "id": "fryer_basket_1",
-      "action": "fryer",
-      "arg": "fries",
-      "index": 0,
-      "x": 0.654,
-      "y": 0.7236,
-      "width": 0.056,
-      "height": 0.0875
-    },
-    {
-      "id": "fryer_basket_2",
-      "action": "fryer",
-      "arg": "wings",
-      "index": 1,
-      "x": 0.7111,
-      "y": 0.7236,
-      "width": 0.0513,
-      "height": 0.0875
-    },
-    {
-      "id": "ice_cream_machine",
-      "action": "ice",
-      "x": 0.7647,
-      "y": 0.5977,
-      "width": 0.0739,
-      "height": 0.1793
-    },
-    {
-      "id": "trash_bin",
-      "action": "trash",
-      "x": 0.9375,
-      "y": 0.8591,
-      "width": 0.0584,
-      "height": 0.1387
+      "x": 0.9015,
+      "y": 0.45,
+      "width": 0.085,
+      "height": 0.12
     }
   ],
   "events": {
@@ -1160,9 +1022,9 @@
     },
     "ovenSmall": {
       "sheet": "oven_small",
-      "x": 1495,
-      "y": 425,
-      "width": 184
+      "x": 1350,
+      "y": 385,
+      "width": 180
     },
     "fryerFries": {
       "sheet": "fryer_fries",

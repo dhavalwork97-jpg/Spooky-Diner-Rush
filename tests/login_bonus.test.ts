@@ -6,9 +6,9 @@ import { defaultSave, parseSave } from '../src/systems/SaveSystem';
 const st = (lastLoginDay: string, loginStreak: number): LoginState => ({ lastLoginDay, loginStreak });
 
 describe('daily login bonus', () => {
-  it('rewards 25 / 50 / 100 and starts the cycle again', () => {
-    expect(LOGIN_REWARDS).toEqual([25, 50, 100]);
-    expect([1, 2, 3, 4, 5, 6, 7].map((n) => rewardForStreak(n).coins)).toEqual([25, 50, 100, 25, 50, 100, 25]);
+  it('rewards 40 / 80 / 150 and starts the cycle again', () => {
+    expect(LOGIN_REWARDS).toEqual([40, 80, 150]);
+    expect([1, 2, 3, 4, 5, 6, 7].map((n) => rewardForStreak(n).coins)).toEqual([40, 80, 150, 40, 80, 150, 40]);
     expect([1, 2, 3, 4].map((n) => rewardForStreak(n).day)).toEqual([1, 2, 3, 1]);
   });
 
@@ -18,21 +18,21 @@ describe('daily login bonus', () => {
     expect(r.next).toEqual(st('2026-11-13', 1));
   });
 
-  it('the next day pays day 2 (+50)', () => {
+  it('the next day pays day 2 (+80)', () => {
     const r = checkLogin(st('2026-11-13', 1), '2026-11-14', true);
-    expect(r).toEqual({ next: st('2026-11-14', 2), reward: 50, day: 2 });
+    expect(r).toEqual({ next: st('2026-11-14', 2), reward: 80, day: 2 });
   });
 
-  it('day 3 pays 100, day 4 wraps to 25', () => {
-    expect(checkLogin(st('2026-11-14', 2), '2026-11-15', true).reward).toBe(100);
+  it('day 3 pays 150, day 4 wraps to 40', () => {
+    expect(checkLogin(st('2026-11-14', 2), '2026-11-15', true).reward).toBe(150);
     const r = checkLogin(st('2026-11-15', 3), '2026-11-16', true);
-    expect(r.reward).toBe(25);
+    expect(r.reward).toBe(40);
     expect(r.next.loginStreak).toBe(4);
   });
 
   it('a missed day restarts the streak at day 1', () => {
     const r = checkLogin(st('2026-11-14', 2), '2026-11-16', true);
-    expect(r).toEqual({ next: st('2026-11-16', 1), reward: 25, day: 1 });
+    expect(r).toEqual({ next: st('2026-11-16', 1), reward: 40, day: 1 });
   });
 
   it('the same day pays nothing and changes nothing', () => {
@@ -52,15 +52,15 @@ describe('daily login bonus', () => {
   });
 
   it('crosses month and year ends and a leap day', () => {
-    expect(checkLogin(st('2026-12-31', 1), '2027-01-01', true).reward).toBe(50);
-    expect(checkLogin(st('2028-02-28', 1), '2028-02-29', true).reward).toBe(50);
-    expect(checkLogin(st('2028-02-29', 1), '2028-03-01', true).reward).toBe(50);
-    expect(checkLogin(st('2026-02-28', 1), '2026-03-01', true).reward).toBe(50); // 2026 is not a leap year
+    expect(checkLogin(st('2026-12-31', 1), '2027-01-01', true).reward).toBe(80);
+    expect(checkLogin(st('2028-02-28', 1), '2028-02-29', true).reward).toBe(80);
+    expect(checkLogin(st('2028-02-29', 1), '2028-03-01', true).reward).toBe(80);
+    expect(checkLogin(st('2026-02-28', 1), '2026-03-01', true).reward).toBe(80); // 2026 is not a leap year
   });
 
   it('a player with progress but no saved day (a save from before this feature) gets day 1', () => {
     const r = checkLogin(st('', 0), '2026-11-13', true);
-    expect(r).toEqual({ next: st('2026-11-13', 1), reward: 25, day: 1 });
+    expect(r).toEqual({ next: st('2026-11-13', 1), reward: 40, day: 1 });
   });
 
   it('never throws on junk dates', () => {
@@ -79,9 +79,9 @@ describe('daily login bonus', () => {
   });
 
   it("tells tomorrow's reward for the teaser line", () => {
-    expect(tomorrowReward(st('2026-11-13', 1))).toBe(50);
-    expect(tomorrowReward(st('2026-11-13', 2))).toBe(100);
-    expect(tomorrowReward(st('2026-11-13', 3))).toBe(25);
+    expect(tomorrowReward(st('2026-11-13', 1))).toBe(80);
+    expect(tomorrowReward(st('2026-11-13', 2))).toBe(150);
+    expect(tomorrowReward(st('2026-11-13', 3))).toBe(40);
   });
 
   it('works with the same date helper as the Daily Special', () => {

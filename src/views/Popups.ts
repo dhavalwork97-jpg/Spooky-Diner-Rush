@@ -6,13 +6,14 @@ import type { ParticlePool } from '../anim/ParticlePool';
 
 const FONT = 'Fredoka, "Baloo 2", system-ui, sans-serif';
 
-const panel = (scene: Phaser.Scene, w: number, h: number) => {
-  const g = scene.add.graphics();
+const paintPanel = (g: Phaser.GameObjects.Graphics, w: number, h: number) => {
+  g.clear();
   g.fillStyle(0x000000, 0.22).fillRoundedRect(-w / 2 + 4, -h / 2 + 8, w, h, 24);
   g.fillStyle(CREAM, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 24);
   g.lineStyle(5, INK, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 24);
   return g;
 };
+const panel = (scene: Phaser.Scene, w: number, h: number) => paintPanel(scene.add.graphics(), w, h);
 
 /** Short "invalid action" popup (1.5s, no penalty). One at a time. */
 export class Toast {
@@ -63,8 +64,11 @@ export class LevelUpCard {
   private box: Phaser.GameObjects.Container;
   private title: Phaser.GameObjects.Text;
   private lines: Phaser.GameObjects.Text;
+  /** Small muted lines under the rewards (what comes next, XP to the next Lv). Only the diner passes them. */
+  private hints: Phaser.GameObjects.Text;
+  private bg: Phaser.GameObjects.Graphics;
   private timer?: Phaser.Time.TimerEvent;
-  private queue: { level: number; coins: number; unlocks: string[]; title?: string }[] = [];
+  private queue: { level: number; coins: number; unlocks: string[]; title?: string; hints?: string[] }[] = [];
   private showing = false;
 
   constructor(private scene: Phaser.Scene, private fx: ParticlePool, x: number, y: number, private onDone?: () => void) {
@@ -72,15 +76,16 @@ export class LevelUpCard {
       .text(0, -52, '', { fontFamily: FONT, fontSize: '56px', color: '#F28C28', stroke: '#2B1B17', strokeThickness: 8 })
       .setOrigin(0.5);
     this.lines = scene.add.text(0, 30, '', { fontFamily: FONT, fontSize: '28px', color: '#2B1B17', align: 'center' }).setOrigin(0.5);
+    this.hints = scene.add.text(0, 0, '', { fontFamily: FONT, fontSize: '20px', color: '#7a665e', align: 'center', wordWrap: { width: 380 } }).setOrigin(0.5).setVisible(false);
     this.box = scene.add.container(x, y).setDepth(960).setAlpha(0).setVisible(false);
-    const p = panel(scene, 420, 210);
-    this.box.add([p, this.title, this.lines]);
+    this.bg = panel(scene, 420, 210);
+    this.box.add([this.bg, this.title, this.lines, this.hints]);
     this.box.setSize(420, 210).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.hide());
   }
 
-  /** `title` is the new career title when this level crosses into one. */
-  show(level: number, coins: number, unlocks: string[], title?: string): void {
-    this.queue.push({ level, coins, unlocks, title });
+  /** `title` is the new career title when this level crosses into one. `hints` are optional extra lines under the rewards (the diner's "Next at Lv N" and XP lines). */
+  show(level: number, coins: number, unlocks: string[], title?: string, hints?: string[]): void {
+    this.queue.push({ level, coins, unlocks, title, hints });
     if (!this.showing) this.next();
   }
 
@@ -97,6 +102,7 @@ export class LevelUpCard {
     const unlockLines = item.unlocks.map((u) => `New: ${u}`);
     const titleLine = item.title ? [`New title: ${item.title}`] : [];
     this.lines.setText([...titleLine, ...unlockLines, `+${item.coins} coins`].join('\n'));
+    this.layout(item.hints ?? []);
     this.box.setVisible(true).setAlpha(1).setScale(1);
     this.scene.tweens.killTweensOf(this.box);
     audio.play('levelUp');
@@ -108,6 +114,31 @@ export class LevelUpCard {
     }
     this.timer?.remove();
     this.timer = this.scene.time.delayedCall(2600, () => this.hide());
+  }
+
+  /** Without hints the card keeps its original 420 x 210 look. With hints the panel grows to fit them, around the same centre. */
+  private layout(hints: string[]): void {
+    this.hints.setText(hints.join('\n')).setVisible(hints.length > 0);
+    if (hints.length === 0) {
+      this.title.setY(-52);
+      this.lines.setY(30);
+      this.resize(210);
+      return;
+    }
+    const lh = this.lines.height;
+    const h = Math.max(210, 118 + lh + 14 + this.hints.height + 22);
+    const top = -h / 2;
+    this.title.setY(top + 52);
+    this.lines.setY(top + 108 + lh / 2);
+    this.hints.setY(top + 108 + lh + 14 + this.hints.height / 2);
+    this.resize(h);
+  }
+
+  private resize(h: number): void {
+    this.bg.destroy();
+    this.bg = panel(this.scene, 420, h);
+    this.box.addAt(this.bg, 0);
+    this.box.setSize(420, h);
   }
 
   private hide(): void {
@@ -299,6 +330,7 @@ export class StoryCard {
   private titleText: Phaser.GameObjects.Text;
   private bodyText: Phaser.GameObjects.Text;
   private button: Phaser.GameObjects.Container;
+  private bg!: Phaser.GameObjects.Graphics;
   private ready = false;
   private readyTimer?: Phaser.Time.TimerEvent;
   private onClose?: () => void;
@@ -308,8 +340,9 @@ export class StoryCard {
     const dim = scene.add.rectangle(w / 2, h / 2, w, h, 0x1a0f0c, 0.6).setInteractive();
     // Failsafe: a tap on the dim also closes the card once it is ready, so it can never trap the player.
     dim.on('pointerup', () => this.close());
-    const chef = scene.add.image(-258, 24, 'chef');
-    chef.setScale(220 / chef.height);
+    // The owner's chef art, shown whole: scaled to fit a 220 x 236 box on the card's left (contain, never stretched or cropped), clear of the text that starts at x = -130.
+    const chef = scene.add.image(-242, 20, 'chef_card');
+    chef.setScale(Math.min(220 / chef.width, 236 / chef.height));
     this.titleText = scene.add
       .text(-130, -118, '', { fontFamily: FONT, fontSize: '36px', color: '#F28C28', stroke: '#2B1B17', strokeThickness: 6, wordWrap: { width: 460 } })
       .setOrigin(0, 0.5);
@@ -329,7 +362,8 @@ export class StoryCard {
       this.button.setScale(1);
       this.close();
     });
-    this.card = scene.add.container(w / 2, h / 2 - 10, [panel(scene, 700, 320), chef, this.titleText, this.bodyText, this.button]);
+    this.bg = panel(scene, 700, 320);
+    this.card = scene.add.container(w / 2, h / 2 - 10, [this.bg, chef, this.titleText, this.bodyText, this.button]);
     this.root = scene.add.container(0, 0, [dim, this.card]).setDepth(1450).setVisible(false);
     scene.input.keyboard?.on('keydown-ENTER', this.onKey, this);
     scene.input.keyboard?.on('keydown-SPACE', this.onKey, this);
@@ -340,6 +374,7 @@ export class StoryCard {
     this.onClose = onClose;
     this.titleText.setText(card.title);
     this.bodyText.setText(card.text);
+    this.layoutCard();
     this.ready = false;
     this.readyTimer?.remove();
     this.readyTimer = this.scene.time.delayedCall(STORY_INPUT_DELAY_MS, () => (this.ready = true));
@@ -352,6 +387,17 @@ export class StoryCard {
       this.scene.tweens.add({ targets: this.root, alpha: 1, duration: 220, onComplete: () => this.root.setAlpha(1) });
       this.scene.tweens.add({ targets: this.card, scale: 1, duration: 280, ease: 'Back.Out', onComplete: () => this.card.setScale(1) });
     }
+  }
+
+  /** The card grows with its text (long recipe cards used to spill out of the panel and under the button); short text keeps the original 320 px card. */
+  private layoutCard(): void {
+    const th = this.bodyText.height;
+    const H = Math.max(320, Math.round(th + 176));
+    const top = -H / 2;
+    paintPanel(this.bg, 700, H);
+    this.titleText.setY(H === 320 ? -118 : top + 42);
+    this.bodyText.setY(H === 320 ? -80 : top + 80);
+    this.button.setY(H === 320 ? 112 : top + 80 + th + 44);
   }
 
   private onKey(): void {

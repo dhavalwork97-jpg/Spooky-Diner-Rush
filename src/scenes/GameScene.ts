@@ -1,16 +1,21 @@
 import Phaser from 'phaser';
+import { pickedOption, slotUnlocked, slotsFor, withChoices } from '../game/choices';
 import { DailyGoalPlate } from '../views/DailyGoalPlate';
 import { DailyGoalSystem } from '../systems/DailyGoalSystem';
 import { NO_PROGRESS } from '../game/dailyGoal';
 import { startRestaurant } from './restaurantRoute';
+import { scheduleRestaurantPrefetch } from './restaurantArt';
 import type { RestaurantDef } from '../data/validate';
 import { fitBackground, hitTestZone, logicalToNorm, normToLogical, type BackgroundPlacement, type Rect, type ZoneDef } from '../kitchen/zones';
 import { handleStationTap, registerStationHandler, clearStationHandlers, type TapPoint } from '../kitchen/stationHandlers';
 import { animGuard, fade, pop, shake } from '../anim/helpers';
 import { ParticlePool } from '../anim/ParticlePool';
 import { Atmosphere } from '../anim/atmosphere';
-import { SaveSystem } from '../systems/SaveSystem';
-import { modsFor } from '../game/shop';
+import { SaveSystem, type SaveData } from '../systems/SaveSystem';
+import { AdBreakController, DebugSaveGuard, handleSceneBlur, isPortraitBlocked, shouldTickSimulation, type AdHost } from '../systems/SceneLifecycle';
+import { LocalAnalytics } from '../telemetry/LocalAnalytics';
+import { loadLazyImages } from '../views/lazyArt';
+import { canBuy, modsFor } from '../game/shop';
 import { titleEarnedAt } from '../game/career';
 import { localDateKey } from '../game/extras';
 import { ChefTalk } from '../game/chef';
@@ -22,13 +27,15 @@ import { makeRng } from '../game/rng';
 import { ChefBubble } from '../views/ChefBubble';
 import { MenuButtons, type MenuKind } from '../views/MenuButtons';
 import { MuteButton } from '../views/MuteButton';
+import { OrderNote } from '../views/OrderNote';
+import { CORNER_NOTE, dinerOrderNote } from '../game/orderNote';
 import { arcTo, flyCoins } from '../anim/fly';
 import { audio } from '../systems/AudioSystem';
+import { RoomFx } from '../anim/roomFx';
 import { CrazyGames } from '../sdk/crazygames';
-import { ads } from '../ads';
-import { reopenWithAd } from '../game/reopenWithAd';
+import { ads, adSdk } from '../ads';
 import { KitchenState, type GameEvent } from '../game/KitchenState';
-import { levelDef, type DecorDef, type EventDef } from '../game/config';
+import { isBurgerKind, levelDef, type DecorDef, type EventDef } from '../game/config';
 import { nextHint, tutorialActive } from '../game/tutorial';
 import { hasSavedProgress } from '../game/startup';
 import { LOGIN_FROM_LEVEL, checkLogin, tomorrowReward } from '../game/loginBonus';
@@ -51,9 +58,11 @@ import { defaultChests, dueChests, openedAfter } from '../game/chests';
 import { BatFlyers } from '../views/BatViews';
 import { dxKey, hasDinerArt, loadDinerArt } from '../views/dinerArt';
 import { loadGhostLooks } from '../views/ghostArt';
+import { levelUpHints } from '../game/nextUnlock';
 import { defaultBadges, newlyEarned, track, type BadgeEvent } from '../game/badges';
 import { batSchedule } from '../game/spooky';
 import { defaultIntros, dueIntros, introText, seenAfterIntro } from '../game/intros';
+import { DEBUG_TOOLS_ENABLED, pageQuery } from '../build/debugTools';
 
 const FONT = 'Fredoka, "Baloo 2", system-ui, sans-serif';
 const SAVE_EVERY_MS = 15000;
@@ -83,6 +92,7 @@ export class GameScene extends Phaser.Scene {
   private label!: Phaser.GameObjects.Text;
   private fx!: ParticlePool;
   private atmosphere?: Atmosphere;
+  private roomFx?: RoomFx;
   private showAll = false;
   private selectedId: string | null = null;
 
@@ -91,6 +101,7 @@ export class GameScene extends Phaser.Scene {
   private stock!: StockViews;
   private pours!: PourViews;
   private hud!: Hud;
+  private orderNote!: OrderNote;
   private goals!: GoalTracker;
   private goalBanner!: GoalBanner;
   private dailyPlate!: DailyGoalPlate;
@@ -106,6 +117,7 @@ export class GameScene extends Phaser.Scene {
   private introGlow!: IntroGlow;
   private bats!: BatFlyers;
   private decorViews = new Map<string, Phaser.GameObjects.Image>();
+  private prepTray: Phaser.GameObjects.Image | null = null;
   private decorGlows: Phaser.GameObjects.Ellipse[] = [];
   private earnedSeen = 0;
   private badgeQueue: string[] = [];
@@ -128,32 +140,49 @@ export class GameScene extends Phaser.Scene {
   private paused = false;
   private speed = 1;
   private lastSave = 0;
+  private sceneAlive = false;
+  private readonly ads = new AdBreakController();
+  private readonly debugSave = new DebugSaveGuard<SaveData>();
 
   constructor() {
     super('Game');
   }
 
   create(data: { restaurantId?: string }): void {
+    this.sceneAlive = true;
+    this.prepTray = null;
+    this.drinkBadge = undefined;
+    this.decorViews.clear();
+    this.decorGlows = [];
+    this.selectedSlot = null;
+    this.selectedPour = null;
+    this.paused = false;
+    this.adDue = false;
+    this.ads.reset();
+    this.debugSave.reset();
     const list = this.registry.get('restaurants') as RestaurantDef[];
     this.restaurant = list.find((r) => r.id === data.restaurantId) ?? list[0];
 
     const { width: iw, height: ih } = this.restaurant.backgroundSize;
     this.bg = fitBackground(LOGICAL_WIDTH, LOGICAL_HEIGHT, iw, ih);
     this.layout = new Layout(this.bg);
+    // The haunted room (still, looping video, storms) sits behind the kitchen picture, which is transparent where the room shows.
+    this.roomFx = new RoomFx(this, this.bg, { reduced: SaveSystem.reduceMotion(), isBusy: () => this.paused });
     this.add
       .image(this.bg.x, this.bg.y, this.restaurant.background)
       .setOrigin(0, 0)
       .setDisplaySize(this.bg.width, this.bg.height)
       .setName('background');
 
-    const params = new URLSearchParams(location.search);
+    const params = pageQuery();
     const debug = params.has('debug');
+    if (debug) this.debugSave.capture(SaveSystem.data);
     const save = SaveSystem.data;
     this.state = new KitchenState({ level: save.level, xp: save.xp, coins: save.coins });
     this.earnedSeen = 0;
     this.badgeQueue = [];
     this.badgeToastBusy = false;
-    this.state.mods = withDecorPerks(modsFor(this.state.cfg.upgrades.upgrades, save.owned), this.state.cfg.decor.items, save.decor);
+    this.state.mods = withChoices(withDecorPerks(modsFor(this.state.cfg.upgrades.upgrades, save.owned), this.state.cfg.decor.items, save.decor), 'diner', save.choices, this.state.level);
     if (debug) {
       const lv = Number(params.get('level'));
       if (lv >= 1) {
@@ -163,11 +192,15 @@ export class GameScene extends Phaser.Scene {
       const sp = Number(params.get('speed'));
       if (sp > 0) this.speed = Math.min(20, sp);
     }
+    LocalAnalytics.startSession(debug || params.has('test') || params.has('testMode'));
+    LocalAnalytics.track('restaurant_entered', this.restaurant.id);
+    scheduleRestaurantPrefetch(this, this.restaurant.id, () => this.state.level);
     // Optional extras: Mastery badges and today's Daily Special (burger diner only, where this scene runs).
     this.dayKey = localDateKey();
     this.state.enableExtras(save.mastery, this.dayKey, save.specialDay === this.dayKey);
 
     this.syncDecor();
+    this.syncPrepTray();
     this.fx = new ParticlePool(this, 140);
     this.atmosphere = new Atmosphere(this, this.layout);
     this.buildZones();
@@ -198,7 +231,9 @@ export class GameScene extends Phaser.Scene {
     this.applyLoginBonus();
     this.chefTalk = new ChefTalk(this.state.cfg.chef, makeRng(Date.now()));
     new MuteButton(this);
-    this.menuButtons = new MenuButtons(this, (k: MenuKind) => (k === 'shop' ? this.openShop() : k === 'book' ? this.openRecipeBook() : this.openRestaurants()));
+    this.orderNote = new OrderNote(this, CORNER_NOTE.x, CORNER_NOTE.y, () => dinerOrderNote(this.state), 'left', true);
+    this.menuButtons = new MenuButtons(this, (k: MenuKind) => (k === 'shop' ? this.openShop() : k === 'book' ? this.openRecipeBook() : this.openRestaurants()), this.state.level > SaveSystem.data.recipeBookSeenLevel);
+    this.updateShopBadge();
 
     this.label = this.add
       .text(0, 0, '', { fontFamily: FONT, fontSize: '24px', color: '#FFF4DC', stroke: '#2B1B17', strokeThickness: 5 })
@@ -214,7 +249,7 @@ export class GameScene extends Phaser.Scene {
     this.input.on('dragstart', this.onDragStart, this);
     this.input.on('drag', this.onDrag, this);
     this.input.on('dragend', this.onDragEnd, this);
-    this.input.keyboard?.on('keydown-Z', () => this.setShowAll(!this.showAll));
+    this.input.keyboard?.on('keydown-Z', this.toggleZones, this);
     this.input.keyboard?.on('keydown-B', this.openShop, this);
     this.input.keyboard?.on('keydown-R', this.openRecipeBook, this);
     this.input.keyboard?.on('keydown-T', this.openRestaurants, this);
@@ -225,11 +260,13 @@ export class GameScene extends Phaser.Scene {
     CrazyGames.gameplayStart();
     this.lastSave = performance.now();
 
-    (window as unknown as { __chefRush?: unknown }).__chefRush = {
+    // Test hook for the browser test scripts; not present in the CrazyGames build.
+    if (DEBUG_TOOLS_ENABLED) (window as unknown as { __chefRush?: unknown }).__chefRush = {
       scene: this,
       state: this.state,
       zones: () => this.views.map((v) => ({ id: v.zone.id, station: v.zone.station, rect: v.rect })),
       selected: () => this.selectedId,
+      orderNote: () => ({ open: this.orderNote.isOpen, lines: this.orderNote.lines }),
       toast: () => (this.toast.visible ? this.toast.message : ''),
       items: () => [...this.items.entries()].map(([slot, v]) => ({ slot, kind: v.kind, x: v.x, y: v.y })),
       customers: () => [...this.custViews.values()].map((v) => ({ id: v.id, ...v.center })),
@@ -251,6 +288,7 @@ export class GameScene extends Phaser.Scene {
       ovenDoor: (i = 0) => this.stations.doorState(i),
       decor: () => [...this.decorViews.keys()],
       menuButtons: () => this.menuButtons.positions(),
+      menuOpen: () => this.menuButtons.isOpen,
       openShop: () => this.openShop(),
       openRecipeBook: () => this.openRecipeBook(),
       openRestaurants: () => this.openRestaurants(),
@@ -270,6 +308,10 @@ export class GameScene extends Phaser.Scene {
       outline.lineStyle(3, 0xfff4dc, 0.9).strokeRoundedRect(rect.x, rect.y, rect.width, rect.height, 12);
       this.views.push({ zone, rect, outline });
     }
+  }
+
+  private toggleZones(): void {
+    this.setShowAll(!this.showAll);
   }
 
   private setShowAll(on: boolean): void {
@@ -342,6 +384,18 @@ export class GameScene extends Phaser.Scene {
       this.state.tapTopping('tomato');
       return '';
     });
+    registerStationHandler('cheese', () => {
+      this.state.tapTopping('cheese');
+      return '';
+    });
+    registerStationHandler('onion', () => {
+      this.state.tapTopping('onion');
+      return '';
+    });
+    registerStationHandler('pickle', () => {
+      this.state.tapTopping('pickle');
+      return '';
+    });
     registerStationHandler('side_plate', () => '');
     registerStationHandler('trash', () => {
       const slot = this.selectedSlot ?? undefined;
@@ -356,7 +410,8 @@ export class GameScene extends Phaser.Scene {
   private onPointerDown(pointer: Phaser.Input.Pointer, over: unknown[]): void {
     audio.unlock();
     audio.startMusic();
-    if (over.length > 0 || this.paused || (window.innerWidth < 900 && window.innerHeight > window.innerWidth * 1.1)) return;
+    audio.startAmbience();
+    if (over.length > 0 || this.paused || isPortraitBlocked(window.innerWidth, window.innerHeight)) return;
     const n = logicalToNorm(pointer.worldX, pointer.worldY, this.bg);
     const zone = hitTestZone(this.restaurant.zones, n.x, n.y, TOUCH_SLOP);
     if (!zone) {
@@ -547,7 +602,7 @@ export class GameScene extends Phaser.Scene {
     const slot = this.state.slots[slotIndex];
     if (!slot.item) return null;
     const home = this.slotPos(slotIndex);
-    const v = new ItemView(this, at?.x ?? home.x, at?.y ?? home.y, slot.item.id, slot.item.kind, slotIndex, this.layout.s(slot.item.kind === 'burger' ? 62 : slot.item.kind === 'pizza' ? 112 : slot.item.kind === 'icecream' ? 104 : slot.item.kind === 'drink' ? 100 : 70));
+    const v = new ItemView(this, at?.x ?? home.x, at?.y ?? home.y, slot.item.id, slot.item.kind, slotIndex, this.layout.s(isBurgerKind(slot.item.kind) ? 62 : slot.item.kind === 'pizza' ? 112 : slot.item.kind === 'icecream' ? 104 : slot.item.kind === 'drink' ? 100 : 70));
     v.home = home;
     this.items.set(slotIndex, v);
     return v;
@@ -727,9 +782,22 @@ export class GameScene extends Phaser.Scene {
       }
       case 'comboChanged':
         this.hud.comboPop(e.combo);
-        if (e.broken) audio.play('wrong');
+        if (e.broken) {
+          audio.play('wrong');
+          if (!this.state.event) this.atmosphere?.setEventLook('none');
+        } else if (e.fever) {
+          audio.play('levelUp');
+          this.toast.show('Haunted Fever! +15% cook speed');
+          if (!this.state.event) this.atmosphere?.setEventLook('lights');
+        }
         else if (e.combo >= 3) audio.play('ding');
         break;
+      case 'perfectCook': {
+        const at = e.where === 'vat' ? this.stations.vatPos(e.index) : e.where === 'oven' ? this.stations.ovenPos(e.index) : this.stations.burnerPos(e.index);
+        this.fx.burst(at.x, at.y, 0xf6c445, 8, 36, 420);
+        this.floatText(at.x, at.y - 26, 'Perfect!', '#F6C445');
+        break;
+      }
       case 'eventStart':
         this.banner.show(e.name, e.duration);
         audio.play('ding');
@@ -767,8 +835,8 @@ export class GameScene extends Phaser.Scene {
         {
           const bonus = DailyGoalSystem.record('burger_diner');
           if (bonus > 0) {
-            this.state.coins += bonus;
-            this.toast.show(`Daily goal complete! +${bonus} coins`);
+            this.state.awardBonus(bonus);
+            this.toast.show(`Daily goal complete! +${bonus} coins${this.comeBackLine()}`);
           }
         }
         this.badgeEvent({ type: 'serve', rush: e.rush, atMaxCombo: e.combo >= this.state.cfg.combo.maxCombo, duringMoon: this.state.event?.def.id === 'full_moon', regular: !!e.regular });
@@ -781,6 +849,7 @@ export class GameScene extends Phaser.Scene {
           if (e.tip > 0) this.floatText(at.x, at.y + 24, `+${e.tip} tip`, '#9BE37A');
         }
         audio.play('coin');
+        this.updateShopBadge();
         this.saveNow();
         break;
       }
@@ -814,12 +883,17 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'levelUp':
+        LocalAnalytics.track('level_reached', e.level);
+        if (e.level > SaveSystem.data.recipeBookSeenLevel) this.menuButtons.setNewBadge(true);
         this.prepareDinerArt();
+        this.syncPrepTray();
         this.hud.badgePop();
-        this.levelUpCard.show(e.level, e.coins, e.unlocks, titleEarnedAt(this.state.cfg, e.level)?.title);
+        this.levelUpCard.show(e.level, e.coins, e.unlocks, titleEarnedAt(this.state.cfg, e.level)?.title, levelUpHints(this.state.cfg, e.level));
+        this.updateShopBadge();
         this.saveNow();
         break;
       case 'closed':
+        LocalAnalytics.track('closed', this.restaurant.id);
         this.endEventFx();
         this.setSelectedSlot(null);
         this.hand.hide();
@@ -835,6 +909,7 @@ export class GameScene extends Phaser.Scene {
         );
         break;
       case 'reopened':
+        LocalAnalytics.track('reopened', this.restaurant.id);
         this.banner.hide();
         this.endEventFx();
         this.items.forEach((v) => v.destroy());
@@ -865,6 +940,16 @@ export class GameScene extends Phaser.Scene {
     this.chef.setChefVisible(false);
     this.setSelectedSlot(null);
     this.storyCard.show(card, () => this.chef.setChefVisible(true));
+  }
+
+  /** From Lv 10 the toppings tray (cheese, onions, pickles) sits on the Prep station, over the old mixing tray. The three tap zones are cut from this picture (data/restaurants.json). */
+  private syncPrepTray(): void {
+    // The replacement toppings tray is part of the starting kitchen art, even though its ingredients unlock later.
+    if (this.prepTray || !this.textures.exists('prep_toppings_tray')) return;
+    // Centre (0.4065, 0.568) and width 0.0923 of the kitchen picture: sits on the steel plate, covers the old pink tray, leaves the teal bowl above it.
+    const img = this.add.image(this.layout.x(0.4065 * SRC_W), this.layout.y(0.568 * SRC_H), 'prep_toppings_tray').setDepth(60);
+    this.layout.fit(img, 0.0923 * SRC_W);
+    this.prepTray = img;
   }
 
   /** Draw owned decor. Cosmetic images sit above the background and below customers (depth 100). */
@@ -917,18 +1002,33 @@ export class GameScene extends Phaser.Scene {
     this.chef.hide();
     this.hand.hide();
     audio.setSizzle(0);
+    if (key === 'RecipeBook') {
+      LocalAnalytics.track('recipe_book_opened', this.restaurant.id);
+      SaveSystem.data.recipeBookSeenLevel = this.state.level;
+      this.menuButtons.setNewBadge(false);
+    }
     this.saveNow();
     const data: RestaurantSelectData = {
       state: this.state,
       current: this.restaurant.id,
       onClose: () => {
         this.syncDecor();
+        this.updateShopBadge();
         this.scene.resume();
       },
       onPick: (id: string) => startRestaurant(this, id),
     };
     this.scene.launch(key, data);
     this.scene.pause();
+  }
+
+  /** Highlight the Shop button whenever an upgrade can be bought or an unlocked Chef's Choice perk has no pick yet. */
+  private updateShopBadge(): void {
+    const s = this.state;
+    const save = SaveSystem.data;
+    const canUpgrade = s.cfg.upgrades.upgrades.some((u) => canBuy(s.cfg.upgrades.upgrades, save.owned, u.id, s.level, s.coins).ok);
+    const freePerk = slotsFor('diner').some((slot) => slotUnlocked(slot, s.level) && !pickedOption('diner', slot, save.choices, s.level));
+    this.menuButtons.setShopBadge(canUpgrade || freePerk);
   }
 
   private sayChef(line: { text: string; hold: number } | null): void {
@@ -965,7 +1065,7 @@ export class GameScene extends Phaser.Scene {
    * and never under ?debug, so scripted test runs start clean.
    */
   private applyLoginBonus(): void {
-    if (new URLSearchParams(location.search).has('debug')) return;
+    if (pageQuery().has('debug')) return;
     const save = SaveSystem.data;
     const hasProgress = hasSavedProgress(save);
     const r = checkLogin({ lastLoginDay: save.lastLoginDay, loginStreak: save.loginStreak }, this.dayKey, hasProgress);
@@ -974,7 +1074,7 @@ export class GameScene extends Phaser.Scene {
     save.lastLoginDay = r.next.lastLoginDay;
     save.loginStreak = r.next.loginStreak;
     if (r.reward > 0) {
-      this.state.coins += r.reward;
+      this.state.awardBonus(r.reward);
       this.storyCard.show({ id: 'login_bonus', title: 'Welcome back!', text: `Day ${r.day} bonus: +${r.reward} coins` });
     }
     this.saveNow();
@@ -1073,14 +1173,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   override update(time: number, delta: number): void {
+    LocalAnalytics.tick(delta);
     if (this.state.coinsEarned !== this.earnedSeen) {
       const gained = this.state.coinsEarned - this.earnedSeen;
       this.earnedSeen = this.state.coinsEarned;
       this.badgeEvent({ type: 'coins', amount: gained });
     }
     const dtReal = Math.min(delta / 1000, 0.1);
-    const portrait = window.innerWidth < 900 && window.innerHeight > window.innerWidth * 1.1;
-    if (!this.paused && !portrait && !this.storyCard.isShowing) {
+    const portrait = isPortraitBlocked(window.innerWidth, window.innerHeight);
+    if (shouldTickSimulation({ paused: this.paused, portrait, storyShowing: this.storyCard.isShowing, adActive: this.ads.active })) {
       const dt = dtReal * this.speed;
       // run the model in small steps so a speed-up never skips a phase
       const steps = Math.max(1, Math.ceil(dt / 0.05));
@@ -1097,7 +1198,7 @@ export class GameScene extends Phaser.Scene {
       const v = this.items.get(slot.index);
       if (slot.item && !v) {
         const nv = this.makeItem(slot.index);
-        if (nv) slot.item.kind !== 'burger' ? nv.showFries() : nv.syncLayers(slot.item.placed, slot.item.building, false);
+        if (nv) !isBurgerKind(slot.item.kind) ? nv.showFries() : nv.syncLayers(slot.item.placed, slot.item.building, false);
       } else if (!slot.item && v && !v.leaving) this.removeItem(slot.index, false);
     }
     this.atmosphere?.update(delta);
@@ -1107,6 +1208,7 @@ export class GameScene extends Phaser.Scene {
     this.pours.update(this.state, time);
     this.syncPourItems();
     this.hud.update(this.state, dtReal);
+    this.orderNote.update();
     this.introGlow.update(time);
     if (this.state.event?.def.bat) this.bats.update(this.state.event.def.duration - this.state.event.remaining);
     this.updateGoals(dtReal);
@@ -1120,7 +1222,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     const cooking = this.state.vats.filter((v) => v && v.phase !== 'burnt').length + this.state.burners.filter((b) => b && b.phase !== 'burnt').length + this.state.ovens.filter((o) => o && o.phase !== 'burnt').length;
-    audio.setSizzle(this.paused || this.state.closed ? 0 : Math.min(1, cooking / 2));
+    audio.setSizzle(this.paused || portrait || this.state.closed ? 0 : Math.min(1, cooking / 2));
 
     if (time - this.lastSave > SAVE_EVERY_MS) this.saveNow();
   }
@@ -1161,6 +1263,7 @@ export class GameScene extends Phaser.Scene {
   private dayKey = '';
 
   private saveNow(): void {
+    if (!this.debugSave.canSave()) return;
     SaveSystem.data.level = this.state.level;
     SaveSystem.data.xp = this.state.xp;
     SaveSystem.data.coins = this.state.coins;
@@ -1172,86 +1275,56 @@ export class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- pause
 
-  /** True while an ad (CrazyGames in the browser, AdMob in the Android app) is on screen: the model and sound are frozen. */
-  private adActive = false;
-  private adPending = false;
+  private adDue = false;
+
+  private isModalOpen(): boolean {
+    return this.storyCard.isShowing || this.levelUpCard.isShowing || this.chestCard.isShowing;
+  }
+
+  private adHost(): AdHost {
+    return {
+      sdk: adSdk,
+      pauseAudio: () => {
+        audio.setSizzle(0);
+        audio.pauseAll();
+      },
+      resumeAudio: () => audio.resumeAll(),
+      setPaused: (p) => {
+        this.paused = p;
+      },
+      isClosed: () => this.state.closed,
+      canResumeGameplay: () => !this.overlay.visible && !this.isModalOpen(),
+      reopenFull: () => this.state.reopen(true),
+      setNoAdMessage: () => this.overlay.setSub('No ad available right now.\nYou can still reopen.'),
+      isAlive: () => this.sceneAlive,
+    };
+  }
 
   /**
    * A mid-game ad at a natural break. The game and sound stay frozen while it plays; `then` always runs afterwards,
-   * also when no ad was shown (no SDK, cooldown, error), so it can never block the player.
+   * also when no ad was shown (no SDK, cooldown, error, rejection), so it can never block the player.
    */
   private breakAd(then?: () => void): void {
-    // Never swallow `then`: a Reopen tap while an ad is already pending/active used to do nothing (Closed screen stuck).
-    if (this.adActive || this.adPending) {
-      // Repeated taps are one intent; never queue duplicate Reopen actions.
-      if (then && this.afterAd.length === 0) this.afterAd.push(then);
-      return;
-    }
-    this.adPending = true;
-    void ads.midgameAd(() => {
-      this.adActive = true;
-      this.paused = true;
-      audio.pauseAll();
-      CrazyGames.gameplayStop();
-    }).then(() => {
-      this.adPending = false;
-      // Always undo what the ad start did, whatever the result (timeout, error), or the game stays frozen.
-      if (this.adActive) {
-        this.adActive = false;
-        this.paused = false;
-        audio.resumeAll();
-        if (!this.state.closed) CrazyGames.gameplayStart();
-      }
-      then?.();
-      this.flushAfterAd();
-    });
+    void this.ads.breakAd(this.adHost(), then);
   }
-
-  private afterAd: (() => void)[] = [];
-
-  private flushAfterAd(): void {
-    const queued = this.afterAd.splice(0, 1);
-    for (const action of queued) action();
-  }
-
-  private adDue = false;
 
   /** Rewarded ad on the Closed screen: reopen at full reputation, but only if the ad is watched to the end. */
   private reviveWithAd(): void {
-    if (this.adActive || this.adPending || !this.state.closed) return;
-    this.adPending = true;
-    void reopenWithAd(this.state, ads, {
-      onStart: () => {
-        this.adActive = true;
-        this.paused = true;
-        audio.pauseAll();
-        CrazyGames.gameplayStop();
-      },
-      onAdOver: () => {
-        this.adPending = false;
-        if (this.adActive) {
-          this.adActive = false;
-          this.paused = false;
-          audio.resumeAll();
-        }
-      },
-      onRewarded: () => {
-        this.afterAd.length = 0; // The rewarded revive already completed the queued Reopen intent.
-      },
-      onNoReward: () => {
-        this.overlay.setSub('No ad available right now.\nYou can still reopen.');
-        this.flushAfterAd();
-      },
-    });
+    void this.ads.reviveWithAd(this.adHost());
   }
 
   /** Load the diner extras art a feature will need soon (background load; views skip their art until it arrives). */
   private prepareDinerArt(): void {
     if (this.state.level >= 4) loadDinerArt(this, 'chest'); // the Lv 5 chest, and the coin bag the bat drops
-    if (this.state.level >= 7) loadDinerArt(this, 'bat');
+    if (this.state.level >= 3) loadDinerArt(this, 'bat');
     if (this.state.level >= 4) loadDinerArt(this, 'decor', () => this.syncDecor()); // the decor art (shop pieces from Lv 5 and the chest prizes)
     if (this.state.level >= 7) loadDinerArt(this, 'badges'); // the regulars' heart and the badge icons
-    loadGhostLooks(this, this.state.level); // the blue yeti (Lv 3), pink fuzz (Lv 5) and mummy ghost (Lv 7), fetched one Lv early
+    const burgerVariantUnlock = this.state.cfg.recipes.items.cheeseburger.unlockLevel;
+    if (this.state.level >= burgerVariantUnlock - 1) {
+      // Fetch the 215 KiB burger-variant art one Lv before it is needed, not during the initial game load.
+      loadLazyImages(this, ['cheese', 'onion', 'pickle', 'cheeseburger_cooked', 'garden_burger_cooked', 'deluxe_burger_cooked']);
+    }
+    loadGhostLooks(this, this.state.level); // the lilac ghost (Lv 3), fetched one Lv early
   }
 
   /** A spooky event began: change the room's look, or send the bat on its flights. */
@@ -1262,7 +1335,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private endEventFx(): void {
-    this.atmosphere?.setEventLook('none');
+    // A spooky event ending must not switch off the lights of a Haunted Fever that is still running.
+    this.atmosphere?.setEventLook(this.state.isFever ? 'lights' : 'none');
     this.bats.clear();
   }
 
@@ -1321,7 +1395,7 @@ export class GameScene extends Phaser.Scene {
         const lines = [`+${c.coins} coins`];
         if (prize && !SaveSystem.data.decor.includes(prize.id)) {
           SaveSystem.data.decor = [...SaveSystem.data.decor, prize.id];
-          this.state.mods = withDecorPerks(modsFor(this.state.cfg.upgrades.upgrades, SaveSystem.data.owned), this.state.cfg.decor.items, SaveSystem.data.decor);
+          this.state.mods = withChoices(withDecorPerks(modsFor(this.state.cfg.upgrades.upgrades, SaveSystem.data.owned), this.state.cfg.decor.items, SaveSystem.data.decor), 'diner', SaveSystem.data.choices, this.state.level);
           this.syncDecor();
           lines.push(`${prize.name} for the wall!`);
         }
@@ -1352,8 +1426,8 @@ export class GameScene extends Phaser.Scene {
 
   /** Runs a due ad only when nothing else is open: no pause, closed overlay, story card or level-up card. */
   private runDueAd(): void {
-    if (!this.adDue || this.adActive || this.adPending) return;
-    if (this.paused || this.state.closed || this.overlay.visible || this.storyCard.isShowing || this.levelUpCard.isShowing || this.chestCard.isShowing) return;
+    if (!this.adDue || this.ads.busy) return;
+    if (this.paused || this.state.closed || this.overlay.visible || this.isModalOpen()) return;
     this.adDue = false;
     this.breakAd();
   }
@@ -1365,31 +1439,49 @@ export class GameScene extends Phaser.Scene {
 
   /** What the Android Back button needs to know. */
   get backState(): { paused: boolean; closed: boolean; adActive: boolean } {
-    return { paused: this.paused, closed: this.state.closed, adActive: this.adActive };
+    return { paused: this.paused, closed: this.state.closed, adActive: this.ads.active };
   }
 
   private onBlur(): void {
-    if (this.adActive) return;
-    if (this.paused || this.state.closed) return;
-    this.paused = true;
-    CrazyGames.gameplayStop();
-    audio.pauseAll();
-    this.overlay.show('Paused', '', 'Resume', () => {
-      this.paused = false;
-      this.overlay.hide();
-      audio.resumeAll();
-      CrazyGames.gameplayStart();
+    handleSceneBlur({
+      adActive: this.ads.active,
+      adPending: this.ads.pending,
+      paused: this.paused,
+      closed: this.state.closed,
+      overlayVisible: this.overlay.visible,
+      modalOpen: this.isModalOpen(),
+      isClosed: () => this.state.closed,
+      isModalOpen: () => this.isModalOpen(),
+      setPaused: (p) => {
+        this.paused = p;
+      },
+      pauseAudio: () => {
+        audio.setSizzle(0);
+        audio.pauseAll();
+      },
+      resumeAudio: () => audio.resumeAll(),
+      gameplayStop: () => CrazyGames.gameplayStop(),
+      gameplayStart: () => CrazyGames.gameplayStart(),
+      showPausedOverlay: (onResume) => this.overlay.show('Paused', '', 'Resume', onResume),
+      hideOverlay: () => this.overlay.hide(),
     });
   }
 
   private cleanup(): void {
-    this.saveNow();
+    this.sceneAlive = false;
+    this.ads.reset();
+    if (!this.debugSave.restore(SaveSystem.data) && this.state) this.saveNow();
+    this.prepTray = null;
+    this.drinkBadge?.destroy();
+    this.drinkBadge = undefined;
+    this.decorViews.clear();
     this.introCard.destroy();
     this.chestCard.destroy();
     this.decorGlows.forEach((g) => g.destroy());
     this.decorGlows = [];
     this.introGlow.destroy();
     this.bats.destroy();
+    this.input.keyboard?.off('keydown-Z', this.toggleZones, this);
     this.input.keyboard?.off('keydown-B', this.openShop, this);
     this.input.keyboard?.off('keydown-R', this.openRecipeBook, this);
     this.input.keyboard?.off('keydown-T', this.openRestaurants, this);
@@ -1415,6 +1507,9 @@ export class GameScene extends Phaser.Scene {
     this.views = [];
     audio.setSizzle(0);
     audio.stopMusic();
+    audio.stopAmbience();
+    this.roomFx?.destroy();
+    this.roomFx = undefined;
     CrazyGames.gameplayStop();
   }
 }

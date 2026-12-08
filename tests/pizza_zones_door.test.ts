@@ -34,30 +34,29 @@ describe('pizza tap zones', () => {
     expect(miss).toBeDefined();
     expect(hitTestPizza(defaultPizzaConfig.zones, miss![0], miss![1], 0.025)).not.toBeNull();
   });
-  it('dough tray -> sauce -> cheese -> board finishes a pizza; board tap sends it to the oven', () => {
+  it('a finished pizza can use the small oven while brick oven has two slots', () => {
     const k = mk();
     tapPizzaZone(k, zone('dough_tray'));
     tapPizzaZone(k, zone('sauce_tomato'));
     tapPizzaZone(k, zone('cheese_mozzarella'));
-    expect(k.boards[0].item?.placed).toEqual(['dough', 'sauce:tomato', 'cheese:mozzarella']);
     tapPizzaZone(k, zone('board_1'));
     expect(k.boards[0].item?.status).toBe('built');
-    tapPizzaZone(k, zone('board_1'));
-    expect(k.boards[0].item?.status).toBe('baking');
+    tapPizzaZone(k, zone('small_oven_pizza'));
+    expect(k.smallPizzaOven?.board).toBe(0);
     k.update(10);
-    tapPizzaZone(k, zone('oven_slot_1'));
-    expect(k.boards[0].item?.status).toBe('baked');
+    tapPizzaZone(k, zone('small_oven_pizza'));
+    expect(k.boards[0].item).toBeNull();
+    expect(k.plates[0]?.dish).toBe('cheese_pizza');
+    tapPizzaZone(k, zone('plate_1'));
+    expect(k.plates[0]?.dish).toBe('cheese_pizza'); // no matching customer, so it stays safely plated
+    expect(defaultPizzaConfig.zones.filter((z) => z.action === 'oven')).toHaveLength(2);
   });
-  it('fryer tray starts its basket; basket collects; small oven tray starts a side; ice machine fills then serves', () => {
+  it('has four plate zones and no active side, fryer or dessert stations', () => {
     const k = mk();
-    tapPizzaZone(k, zone('tray_wings'));
-    expect(k.fryer[1]?.dish).toBe('chicken_wings');
-    tapPizzaZone(k, zone('tray_fries'));
-    expect(k.fryer[0]?.dish).toBe('fries');
-    tapPizzaZone(k, zone('tray_garlic_bread'));
-    expect(k.smallOven[0]?.dish).toBe('garlic_bread');
-    tapPizzaZone(k, zone('ice_cream_machine'));
-    expect(k.ice[0]).not.toBeNull();
+    expect(k.plates).toHaveLength(4);
+    expect(defaultPizzaConfig.zones.filter((z) => z.action === 'plate')).toHaveLength(4);
+    expect(defaultPizzaConfig.zones.some((z) => ['side', 'fryer', 'ice'].includes(z.action))).toBe(false);
+    expect(defaultPizzaConfig.zones.filter((z) => z.action === 'small_oven')).toHaveLength(1);
   });
   it('trash prefers an unfinished pizza (free) and never targets one in the oven', () => {
     const k = mk();

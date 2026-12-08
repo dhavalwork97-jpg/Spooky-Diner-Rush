@@ -20,7 +20,7 @@ const zoneId = (p: PizzaConfig, action: string, match: { arg?: string; index?: n
 const label = (p: PizzaConfig, step: string): string => (p.stepLabels[step] ?? step).replace(/^an? /, '');
 
 /** Which station a dish is made at, in plain words (shown on the new-recipe card; the tutorial hand highlights the same station). */
-export const pizzaStationName = (dish: DishDef): string => (dish.kind === 'pizza' ? 'brick oven' : dish.kind === 'side' ? 'small oven' : dish.kind === 'fried' ? 'fryer' : 'ice cream machine');
+export const pizzaStationName = (dish: DishDef): string => (dish.kind === 'pizza' ? 'two-slot brick oven or one-slot small oven, then serving plates' : dish.kind === 'side' ? 'small oven' : dish.kind === 'fried' ? 'fryer' : 'ice cream machine');
 
 export function pizzaRecipeIntro(p: PizzaConfig, dish: DishDef): { title: string; text: string } {
   if (dish.kind !== 'pizza') {
@@ -29,7 +29,7 @@ export function pizzaRecipeIntro(p: PizzaConfig, dish: DishDef): { title: string
   }
   const parts = recipeSteps(dish).slice(1).map((id) => label(p, id));
   const first = parts.slice(0, 4).join(', ');
-  return { title: dish.name, text: `New recipe! Dough, then ${first}${parts.length > 4 ? ' and more' : ''}.\nStation: ${pizzaStationName(dish)}. Follow the hand!` };
+  return { title: dish.name, text: `New recipe! Dough, then ${first}${parts.length > 4 ? ' and more' : ''}.\nBake in either oven (the brick oven holds two pizzas; the small oven holds one), tap the cooked pizza to place it on a plate, then tap the plate to serve. Follow the hand!` };
 }
 
 /** The customer a lesson is about: the first waiting customer who still wants this dish. */
@@ -48,14 +48,14 @@ export function nextPizzaHint(s: PizzaKitchenState, dishId?: string, p: PizzaCon
   if (dish.kind === 'pizza') {
     const boardZone = (i: number) => zoneId(p, 'board', { index: i });
     const mine = s.boards.map((b, i) => ({ b, i })).filter(({ b }) => b.item?.dish === dish.id || (b.item?.status === 'building' && s.candidates(b.item).some((d) => d.id === dish.id)));
-    const baked = mine.find(({ b }) => b.item?.status === 'baked' && b.item.dish === dish.id);
-    if (baked) return tap(boardZone(baked.i), 'Tap the pizza to serve it', `serve:${baked.b.item!.id}`);
+    const plated = s.plates.findIndex((item) => item?.dish === dish.id && item.status === 'baked');
+    if (plated >= 0) return tap(zoneId(p, 'plate', { index: plated, prefix: 'plate_' }), 'Tap the plate to serve the pizza', `serve-plate:${plated}`);
     const ready = s.ovens.findIndex((o) => o && o.phase !== 'cooking' && o.phase !== 'burnt' && s.boards[o.board]?.item?.dish === dish.id);
-    if (ready >= 0) return tap(zoneId(p, 'oven', { index: ready }), 'It is ready! Tap it to take it out', `out:${ready}:${s.ovens[ready]!.phase}`);
+    if (ready >= 0) return tap(zoneId(p, 'oven', { index: ready }), 'Pizza ready! Tap the brick oven slot to move it to a plate', `out:${ready}:${s.ovens[ready]!.phase}`);
     const baking = s.ovens.some((o) => o && s.boards[o.board]?.item?.dish === dish.id);
     if (baking) return wait('Baking... wait for the green tick', `bake:${dish.id}`);
     const built = mine.find(({ b }) => b.item?.status === 'built' && b.item.dish === dish.id);
-    if (built) return tap(boardZone(built.i), 'Tap the pizza to bake it in the oven', `oven:${built.b.item!.id}`);
+    if (built) return tap(boardZone(built.i), 'Tap the pizza to load it into the brick oven', `oven:${built.b.item!.id}`);
     const building = mine.find(({ b }) => b.item?.status === 'building');
     if (building) {
       const item = building.b.item!;

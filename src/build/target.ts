@@ -4,10 +4,7 @@
  */
 export const IS_CRAZYGAMES_BUILD: boolean = import.meta.env.MODE === 'crazygames';
 
-/** The 10 s intro video before the title. CrazyGames wants players in gameplay at once (at most one click), so it is off there. */
-export const INTRO_VIDEO_ENABLED: boolean = !IS_CRAZYGAMES_BUILD;
-
-/** The Capacitor Android app (`npm run build:android`). Native code handles rotation, fullscreen, Back and app pause there. */
+/** The Capacitor Android app (`npm run build:android-play` / `build:android-direct`). Native code handles rotation, fullscreen, Back and app pause there. */
 export const IS_ANDROID_BUILD: boolean = import.meta.env.MODE === 'android-play' || import.meta.env.MODE === 'android-direct';
 
 /**

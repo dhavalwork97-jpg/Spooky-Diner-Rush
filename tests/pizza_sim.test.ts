@@ -35,7 +35,8 @@ function play(step: number, seed: number, seconds: number, react: number, owned:
     if (acc < react) continue;
     acc = 0;
     const burntOven = k.ovens.findIndex((o) => o?.phase === 'burnt');
-    if (burntOven >= 0) { tapPizzaZone(k, zone(`oven_slot_${burntOven + 1}`)); continue; }
+    if (burntOven >= 0) { tapPizzaZone(k, zone(`brick_oven_slot_${burntOven + 1}`)); continue; }
+    if (k.smallPizzaOven?.phase === 'burnt') { tapPizzaZone(k, zone('small_oven_pizza')); continue; }
     const wanted = k.customers.filter((c) => c.mood === 'waiting').flatMap((c) => c.items.filter((_, i) => !c.delivered[i]));
     for (const dish of [...new Set(wanted)]) {
       const h = nextPizzaHint(k, dish);

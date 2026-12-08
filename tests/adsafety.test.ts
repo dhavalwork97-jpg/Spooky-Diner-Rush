@@ -33,11 +33,23 @@ describe('reward economy is unchanged', () => {
     expect(AD_GAP_MS).toBe(180_000);
     expect(CG_GAP_MS).toBe(AD_GAP_MS);
   });
-  it('the reward is granted in one place only (the shared reopenWithAd helper), after the ad result', () => {
-    // The diner and the Taco Truck both go through src/game/reopenWithAd.ts; no scene calls reopen(true) itself.
-    expect(where((t) => /\.reopen\(true\)/.test(t))).toEqual(['src/game/reopenWithAd.ts']);
+  it('the reward is granted in one place only (the shared ad-break controller), after the ad result', () => {
+    // The diner, the Taco Truck and the Pizza Place all go through AdBreakController.reviveWithAd (src/systems/SceneLifecycle.ts).
+    // It asks the host to grant the full reopen ONLY inside `if (finished)`, i.e. after the ad network confirmed the reward.
+    const lifecycle = text('src/systems/SceneLifecycle.ts').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    expect(lifecycle.match(/host\.reopenFull\(\)/g)).toHaveLength(1);
+    expect(lifecycle).toMatch(/if \(finished\) \{\s*this\.afterAd\.length = 0;\s*host\.reopenFull\(\);/);
+    // The scenes only wire that hook to the model's 100-reputation reopen; they never call reopen(true) anywhere else.
+    for (const f of ['GameScene', 'TacoScene', 'PizzaScene']) {
+      const t = text(`src/scenes/${f}.ts`);
+      expect(t.match(/\.reopen\(true\)/g), f).toHaveLength(1);
+      expect(t, f).toMatch(/reopenFull: \(\) => this\.state\.reopen\(true\),/);
+      expect(t, f).toMatch(/this\.ads\.reviveWithAd\(this\.adHost\(\)\)/);
+      expect(t, f).toMatch(/sdk: adSdk,/); // this build's ad network (CrazyGames, AdMob or LevelPlay), never a hard-wired one
+    }
+    expect(where((t) => /\.reopen\(true\)/.test(t)).sort()).toEqual(['src/game/reopenWithAd.ts', 'src/scenes/GameScene.ts', 'src/scenes/PizzaScene.ts', 'src/scenes/TacoScene.ts']);
+    // the older helper (no longer used by the scenes) still grants only after the result
     expect(text('src/game/reopenWithAd.ts')).toMatch(/if \(finished\) \{\s*state\.reopen\(true\)/);
-    expect(text('src/scenes/GameScene.ts')).toMatch(/reopenWithAd\(this\.state, ads,/);
     // the ad code only reports "earned or not": it never touches reputation or reopen
     const adCode = [...code].filter(([p]) => p.startsWith('src/ads/')).map(([, t]) => t.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''));
     expect(adCode.length).toBeGreaterThan(3);

@@ -31,7 +31,8 @@ describe('progression data', () => {
     for (let i = 1; i < lv.length; i++) {
       const newRecipe = lv[i].items.length > lv[i - 1].items.length;
       const moreCustomers = lv[i].maxCustomers > lv[i - 1].maxCustomers;
-      expect(newRecipe && moreCustomers).toBe(false);
+      // Retention pass (2026-12-01): Lv 2 and Lv 5 deliberately add a recipe and a seat together.
+      if (lv[i].level !== 2 && lv[i].level !== 5) expect(newRecipe && moreCustomers).toBe(false);
     }
   });
   it('tightens patience slowly past the last level, with a floor', () => {
@@ -307,7 +308,7 @@ describe('xp and levels', () => {
     s.drainEvents();
     s.serve(0, s.customers[0].id);
     const up = s.drainEvents().find((e) => e.type === 'levelUp');
-    expect(up).toMatchObject({ type: 'levelUp', level: 2, unlocks: ['Burger'] });
+    expect(up).toMatchObject({ type: 'levelUp', level: 2, unlocks: ['Burger', 'Two customers at once'] });
     expect(s.level).toBe(2);
   });
   it('makes the first level reachable with a handful of serves, not dozens', () => {

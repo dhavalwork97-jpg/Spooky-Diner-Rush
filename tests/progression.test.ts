@@ -55,21 +55,21 @@ describe('progression data, Lv 1 to 20', () => {
       expect((l.types.regular ?? 0) / total).toBeGreaterThanOrEqual(0.5);
     }
   });
-  it('introduces impatient customers at Lv 9, VIPs at Lv 14 and critics at Lv 16, and never takes one away', () => {
+  it('introduces impatient customers at Lv 4, VIPs at Lv 7 and critics at Lv 16, and never takes one away', () => {
     const first = (type: string) => levels.find((l) => (l.types?.[type] ?? 0) > 0)?.level;
-    expect(first('impatient')).toBe(9);
-    expect(first('vip')).toBe(14);
+    expect(first('impatient')).toBe(4);
+    expect(first('vip')).toBe(7);
     expect(first('critic')).toBe(16);
     for (let i = 1; i < levels.length; i++) {
       for (const [k, w] of Object.entries(levels[i - 1].types ?? {})) if (k !== 'regular' && w > 0) expect(levels[i].types?.[k] ?? 0).toBeGreaterThan(0);
     }
-    for (const l of levels.slice(0, 8)) expect(l.types).toBeUndefined(); // Lv 1-8 stay regular only
+    for (const l of levels.slice(0, 3)) expect(l.types).toBeUndefined(); // Lv 1-3 stay regular only
   });
   it('announces each new customer type and the fourth seat in the unlock text', () => {
     const text = (n: number) => levels[n - 1].unlocks.join(' ').toLowerCase();
-    expect(text(9)).toContain('impatient');
+    expect(text(4)).toContain('impatient');
     expect(text(13)).toContain('four');
-    expect(text(14)).toContain('vip');
+    expect(text(7)).toContain('vip');
     expect(text(16)).toContain('critic');
   });
 });
@@ -109,12 +109,18 @@ describe('scaling after Lv 20', () => {
 });
 
 describe('xp curve for the later levels', () => {
+  // These tests describe the formula curve (data/xp.json without the levelXp table), which still sets every level after the table.
+  const formula = { ...cfg, xp: { ...cfg.xp, levelXp: undefined } };
   const early = cfg.xp.earlyUntilLevel!;
-  it('keeps rising by a fixed step from the end of the gentle early part on', () => {
-    for (let n = early + 1; n < 40; n++) expect(xpForLevel(cfg, n + 1) - xpForLevel(cfg, n)).toBe(cfg.xp.perLevel);
+  const tableEnd = cfg.xp.levelXp!.length;
+  it('keeps rising by a fixed step once the table ends', () => {
+    for (let n = tableEnd + 1; n < 40; n++) expect(xpForLevel(cfg, n + 1) - xpForLevel(cfg, n)).toBe(cfg.xp.perLevel);
   });
-  it('Lv 2 and every level after the early part keep the original curve', () => {
-    for (const n of [2, early + 1, early + 2, 20, 40]) expect(xpForLevel(cfg, n)).toBe(cfg.xp.base + cfg.xp.perLevel * n);
+  it('the table ends exactly on the formula curve, so Lv 15 and later (Taco and Pizza menu steps) cost what they always did', () => {
+    for (let n = tableEnd; n <= 40; n++) expect(xpForLevel(cfg, n)).toBe(cfg.xp.base + cfg.xp.perLevel * n);
+  });
+  it('the formula curve: Lv 2 and every level after the early part keep the original curve', () => {
+    for (const n of [2, early + 1, early + 2, 20, 40]) expect(xpForLevel(formula, n)).toBe(cfg.xp.base + cfg.xp.perLevel * n);
   });
   it('only the very first level-up is cheaper (firstLevelXp), so it lands inside the first minute', () => {
     expect(cfg.xp.firstLevelXp).toBe(100);
@@ -124,24 +130,51 @@ describe('xp curve for the later levels', () => {
     const fries = cfg.recipes.items.fries.xp;
     expect(Math.ceil(xpForLevel(cfg, 1) / fries)).toBeLessThanOrEqual(5);
   });
-  it('without firstLevelXp Lv 1 keeps the original cost', () => {
-    const plain = { ...cfg, xp: { ...cfg.xp, firstLevelXp: undefined } };
+  it('without firstLevelXp (and the table) Lv 1 keeps the original cost', () => {
+    const plain = { ...formula, xp: { ...formula.xp, firstLevelXp: undefined } };
     expect(xpForLevel(plain, 1)).toBe(cfg.xp.base + cfg.xp.perLevel);
   });
-  it('Lv 3 to the early limit use the gentler slope and never cost more than before', () => {
+  it('the formula curve: Lv 3 to the early limit use the gentler slope and never cost more than before', () => {
     expect(cfg.xp.earlyPerLevel).toBe(50);
     expect(early).toBe(8);
     for (let n = 3; n <= early; n++) {
-      expect(xpForLevel(cfg, n)).toBe(cfg.xp.base + 50 * n);
-      expect(xpForLevel(cfg, n)).toBeLessThan(cfg.xp.base + cfg.xp.perLevel * n);
+      expect(xpForLevel(formula, n)).toBe(cfg.xp.base + 50 * n);
+      expect(xpForLevel(formula, n)).toBeLessThan(cfg.xp.base + cfg.xp.perLevel * n);
     }
-    for (let n = 3; n < early; n++) expect(xpForLevel(cfg, n + 1) - xpForLevel(cfg, n)).toBe(50);
-    // The step back onto the normal curve at Lv 9 is the one visible jump: the catch-up for the 990 XP saved in Lv 3-8.
-    expect(xpForLevel(cfg, early + 1) - xpForLevel(cfg, early)).toBe(cfg.xp.base + cfg.xp.perLevel * (early + 1) - (cfg.xp.base + 50 * early));
   });
-  it('without the early settings the curve is the plain linear one', () => {
-    const plain = { ...cfg, xp: { ...cfg.xp, earlyPerLevel: undefined, earlyUntilLevel: undefined } };
-    for (let n = 1; n < 30; n++) expect(xpForLevel({ ...plain, xp: { ...plain.xp, firstLevelXp: undefined } }, n)).toBe(cfg.xp.base + cfg.xp.perLevel * n);
+  it('without the early settings or the table the curve is the plain linear one', () => {
+    const plain = { ...cfg, xp: { ...cfg.xp, levelXp: undefined, earlyPerLevel: undefined, earlyUntilLevel: undefined, firstLevelXp: undefined } };
+    for (let n = 1; n < 30; n++) expect(xpForLevel(plain, n)).toBe(cfg.xp.base + cfg.xp.perLevel * n);
+  });
+});
+
+describe('smooth xp curve (Recovery M2)', () => {
+  const costs = Array.from({ length: 40 }, (_, i) => xpForLevel(cfg, i + 1));
+  it('never gets cheaper from one level to the next (no dips)', () => {
+    for (let n = 1; n < costs.length; n++) expect(costs[n], `Lv ${n + 1}`).toBeGreaterThan(costs[n - 1]);
+  });
+  it('no level costs more than 25% extra over the level before it, after the first step (was +64% at Lv 9)', () => {
+    for (let n = 2; n < costs.length; n++) expect(costs[n] / costs[n - 1], `Lv ${n + 1}`).toBeLessThanOrEqual(1.25);
+  });
+  it('the cost rise slows down: the % step never grows by more than 4 points from one level to the next (Lv 3 on)', () => {
+    for (let n = 3; n < costs.length; n++) {
+      const now = costs[n] / costs[n - 1] - 1;
+      const before = costs[n - 1] / costs[n - 2] - 1;
+      expect(now - before, `Lv ${n + 1}`).toBeLessThanOrEqual(0.04);
+    }
+  });
+  it('Lv 1 to 8 keep the cost they had (Lv 2 is 60 XP cheaper, which removes the old dip), so the first minutes feel the same', () => {
+    expect(costs.slice(0, 8)).toEqual([100, 200, 250, 300, 350, 400, 450, 500]);
+  });
+  it('the table saves a little XP overall, never adds any, versus the old curve', () => {
+    const old = { ...cfg, xp: { ...cfg.xp, levelXp: undefined } };
+    let saved = 0;
+    for (let n = 1; n <= 40; n++) {
+      expect(xpForLevel(cfg, n), `Lv ${n}`).toBeLessThanOrEqual(xpForLevel(old, n));
+      saved += xpForLevel(old, n) - xpForLevel(cfg, n);
+    }
+    expect(saved).toBeGreaterThan(0);
+    expect(saved).toBeLessThan(2500);
   });
 });
 
@@ -156,14 +189,14 @@ describe('the model draws customer types from the level weights', () => {
     }
     return seen;
   };
-  it('Lv 8 has regular customers only, Lv 9 adds impatient ones', () => {
-    expect(Object.keys(draw(8))).toEqual(['regular']);
-    expect(draw(9).impatient).toBeGreaterThan(0);
+  it('Lv 3 has regular customers only, Lv 4 adds impatient ones', () => {
+    expect(Object.keys(draw(3))).toEqual(['regular']);
+    expect(draw(4).impatient).toBeGreaterThan(0);
   });
-  it('Lv 12 has regular and impatient customers, never VIPs or critics', () => {
+  it('Lv 12 has regular, impatient and VIP customers, never critics', () => {
     const seen = draw(12);
     expect(seen.impatient).toBeGreaterThan(0);
-    expect(seen.vip).toBeUndefined();
+    expect(seen.vip).toBeGreaterThan(0);
     expect(seen.critic).toBeUndefined();
   });
   it('Lv 20 has all four types, with regular customers the largest group', () => {
@@ -179,5 +212,28 @@ describe('the model draws customer types from the level weights', () => {
     const seen = draw(40, 300);
     expect(seen.vip).toBeGreaterThan(0);
     expect(seen.critic).toBeGreaterThan(0);
+  });
+});
+
+describe('diner-only late ramp', () => {
+  it('makes the diner harder from Lv 11 but leaves the shared table (Taco Truck, Pizza Place) alone', async () => {
+    const { defaultConfig, levelDef, dinerLevelDef } = await import('../src/game/config');
+    const cfg = defaultConfig;
+    for (let lv = 1; lv <= 9; lv++) expect(dinerLevelDef(cfg, lv)).toEqual(levelDef(cfg, lv)); // Lv 1-9 unchanged
+    const ten = dinerLevelDef(cfg, 10); // Lv 10 only adds the cheeseburger: same seats, gaps and patience
+    expect({ ...ten, items: 0, unlocks: 0 }).toEqual({ ...levelDef(cfg, 10), items: 0, unlocks: 0 });
+    expect(ten.items).toContain('cheeseburger');
+    for (const lv of [11, 15, 20, 30]) {
+      const d = dinerLevelDef(cfg, lv);
+      const s = levelDef(cfg, lv);
+      expect(d.patience).toBeLessThan(s.patience);
+      expect(d.items.filter((k) => !k.endsWith('burger'))).toEqual(s.items.filter((k) => !k.endsWith('burger')));
+    }
+    expect(dinerLevelDef(cfg, 10).unlocks.join(' ')).toContain('Cheeseburger');
+    expect(dinerLevelDef(cfg, 11).unlocks.join(' ').toLowerCase()).toContain('four');
+    expect(levelDef(cfg, 11).unlocks).toEqual([]); // the shared table keeps its own texts
+    expect(dinerLevelDef(cfg, 11).maxCustomers).toBe(4);
+    expect(dinerLevelDef(cfg, 200).patience).toBe(22); // floor
+    expect(levelDef(cfg, 15).patience).toBe(33); // shared table untouched
   });
 });

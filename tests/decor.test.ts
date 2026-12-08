@@ -3,16 +3,22 @@ import restaurants from '../data/restaurants.json';
 import { defaultConfig } from '../src/game/config';
 import { buyDecor, canBuyDecor, decorLabel, ownedDecor } from '../src/game/decor';
 import { validateDecor } from '../src/data/validate';
+import fixture from './fixtures/decor_items.json';
 
-const D = defaultConfig.decor.items;
+/** The diner has no decor in the game any more; the shop/perk rules stay in the code and are tested on this sample set (the six pieces that used to ship). */
+const D = fixture.items as unknown as typeof defaultConfig.decor.items;
 const W = 1699;
 const H = 948;
 type R = { x: number; y: number; width: number; height: number };
 const overlap = (a: R, b: R) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 describe('decor data', () => {
-  it('passes validation', () => {
+  it('the diner ships with no decor, and that passes validation', () => {
+    expect(defaultConfig.decor.items).toEqual([]);
     expect(validateDecor(defaultConfig.decor)).toEqual([]);
+  });
+  it('the sample set passes validation', () => {
+    expect(validateDecor(fixture)).toEqual([]);
   });
   it('validator catches bad data', () => {
     const errs = validateDecor({

@@ -4,8 +4,8 @@
       "level": 1,
       "maxCustomers": 1,
       "arrivalGap": [
-        3,
-        6
+        2,
+        4
       ],
       "orderSize": [
         1,
@@ -21,10 +21,10 @@
     },
     {
       "level": 2,
-      "maxCustomers": 1,
+      "maxCustomers": 2,
       "arrivalGap": [
-        3,
-        6
+        2.5,
+        5
       ],
       "orderSize": [
         1,
@@ -36,15 +36,16 @@
         "burger"
       ],
       "unlocks": [
-        "Burger"
+        "Burger",
+        "Two customers at once"
       ]
     },
     {
       "level": 3,
       "maxCustomers": 2,
       "arrivalGap": [
-        4,
-        8
+        2.5,
+        5
       ],
       "orderSize": [
         1,
@@ -56,15 +57,15 @@
         "burger"
       ],
       "unlocks": [
-        "Two customers at once"
+        "2-item orders & events"
       ]
     },
     {
       "level": 4,
       "maxCustomers": 2,
       "arrivalGap": [
-        4,
-        8
+        2.5,
+        5
       ],
       "orderSize": [
         1,
@@ -76,13 +77,18 @@
         "burger",
         "nuggets"
       ],
+      "types": {
+        "regular": 88,
+        "impatient": 12
+      },
       "unlocks": [
-        "Nuggets"
+        "Nuggets",
+        "Impatient customers"
       ]
     },
     {
       "level": 5,
-      "maxCustomers": 2,
+      "maxCustomers": 3,
       "arrivalGap": [
         4,
         8
@@ -98,13 +104,18 @@
         "nuggets",
         "pizza"
       ],
+      "types": {
+        "regular": 86,
+        "impatient": 14
+      },
       "unlocks": [
-        "Pizza"
+        "Pizza",
+        "Three customers at once"
       ]
     },
     {
       "level": 6,
-      "maxCustomers": 2,
+      "maxCustomers": 3,
       "arrivalGap": [
         4,
         7
@@ -121,6 +132,10 @@
         "pizza",
         "drink"
       ],
+      "types": {
+        "regular": 85,
+        "impatient": 15
+      },
       "unlocks": [
         "Drinks"
       ]
@@ -144,8 +159,13 @@
         "pizza",
         "drink"
       ],
+      "types": {
+        "regular": 80,
+        "impatient": 15,
+        "vip": 5
+      },
       "unlocks": [
-        "Three customers at once"
+        "VIP customers"
       ]
     },
     {
@@ -168,6 +188,11 @@
         "drink",
         "icecream"
       ],
+      "types": {
+        "regular": 78,
+        "impatient": 16,
+        "vip": 6
+      },
       "unlocks": [
         "Ice cream"
       ]
@@ -192,12 +217,11 @@
         "drink",
         "icecream"
       ],
-      "unlocks": [
-        "Impatient customers"
-      ],
+      "unlocks": [],
       "types": {
-        "regular": 88,
-        "impatient": 12
+        "regular": 78,
+        "impatient": 16,
+        "vip": 6
       }
     },
     {
@@ -222,8 +246,9 @@
       ],
       "unlocks": [],
       "types": {
-        "regular": 85,
-        "impatient": 15
+        "regular": 80,
+        "impatient": 15,
+        "vip": 5
       }
     },
     {
@@ -247,8 +272,9 @@
         "icecream"
       ],
       "types": {
-        "regular": 85,
-        "impatient": 15
+        "regular": 80,
+        "impatient": 15,
+        "vip": 5
       },
       "unlocks": []
     },
@@ -273,8 +299,9 @@
         "icecream"
       ],
       "types": {
-        "regular": 82,
-        "impatient": 18
+        "regular": 77,
+        "impatient": 18,
+        "vip": 5
       },
       "unlocks": []
     },
@@ -299,8 +326,9 @@
         "icecream"
       ],
       "types": {
-        "regular": 82,
-        "impatient": 18
+        "regular": 77,
+        "impatient": 18,
+        "vip": 5
       },
       "unlocks": [
         "Four customers at once"
@@ -332,7 +360,6 @@
         "vip": 5
       },
       "unlocks": [
-        "VIP customers"
       ]
     },
     {
@@ -515,5 +542,246 @@
       2.5,
       4.5
     ]
+  },
+  "dinerRamp": {
+    "note": "Diner only (the Taco Truck and Pizza Place borrow the main table above and are NOT changed). Lv 11-20 replace seats, arrival gap and patience; past the last row the steps below apply.",
+    "levels": {
+      "10": {
+        "maxCustomers": 3,
+        "arrivalGap": [
+          3,
+          6
+        ],
+        "patience": 34,
+        "items": [
+          "fries",
+          "burger",
+          "cheeseburger",
+          "nuggets",
+          "pizza",
+          "drink",
+          "icecream"
+        ],
+        "unlocks": [
+          "Cheeseburger and the toppings tray"
+        ]
+      },
+      "11": {
+        "maxCustomers": 4,
+        "arrivalGap": [
+          3.2,
+          6.0
+        ],
+        "patience": 33,
+        "items": [
+          "fries",
+          "burger",
+          "cheeseburger",
+          "nuggets",
+          "pizza",
+          "drink",
+          "icecream"
+        ],
+        "unlocks": [
+          "Four customers at once"
+        ]
+      },
+      "12": {
+        "maxCustomers": 4,
+        "arrivalGap": [
+          3.0,
+          5.8
+        ],
+        "patience": 32,
+        "items": [
+          "fries",
+          "burger",
+          "cheeseburger",
+          "garden_burger",
+          "nuggets",
+          "pizza",
+          "drink",
+          "icecream"
+        ],
+        "unlocks": [
+          "Garden burger"
+        ]
+      },
+      "13": {
+        "maxCustomers": 4,
+        "arrivalGap": [
+          3.0,
+          5.6
+        ],
+        "patience": 31,
+        "items": [
+          "fries",
+          "burger",
+          "cheeseburger",
+          "garden_burger",
+          "nuggets",
+          "pizza",
+          "drink",
+          "icecream"
+        ],
+        "unlocks": []
+      },
+      "14": {
+        "maxCustomers": 4,
+        "arrivalGap": [
+          2.9,
+          5.4
+        ],
+        "patience": 30,
+        "items": [
+          "fries",
+          "burger",
+          "cheeseburger",
+          "garden_burger",
+          "nuggets",
+          "pizza",
+          "drink",
+          "icecream"
+        ],
+        "unlocks": [
+          "VIP customers"
+        ]
+      },
+      "15": {
+        "maxCustomers": 4,
+        "arrivalGap": [
+          2.8,
+          5.2
+        ],
+        "patience": 29,
+        "items": [
+          "fries",
+          "burger",
+          "cheeseburger",
+          "garden_burger",
+          "deluxe_burger",
+          "nuggets",
+          "pizza",
+          "drink",
+          "icecream"
+        ],
+        "unlocks": [
+          "Deluxe burger"
+        ]
+      },
+      "16": {
+        "maxCustomers": 4,
+        "arrivalGap": [
+          2.7,
+          5.0
+        ],
+        "patience": 28,
+        "items": [
+          "fries",
+          "burger",
+          "cheeseburger",
+          "garden_burger",
+          "deluxe_burger",
+          "nuggets",
+          "pizza",
+          "drink",
+          "icecream"
+        ],
+        "unlocks": [
+          "Food critics"
+        ]
+      },
+      "17": {
+        "maxCustomers": 4,
+        "arrivalGap": [
+          2.6,
+          4.8
+        ],
+        "patience": 27,
+        "items": [
+          "fries",
+          "burger",
+          "cheeseburger",
+          "garden_burger",
+          "deluxe_burger",
+          "nuggets",
+          "pizza",
+          "drink",
+          "icecream"
+        ],
+        "unlocks": []
+      },
+      "18": {
+        "maxCustomers": 4,
+        "arrivalGap": [
+          2.6,
+          4.6
+        ],
+        "patience": 26.5,
+        "items": [
+          "fries",
+          "burger",
+          "cheeseburger",
+          "garden_burger",
+          "deluxe_burger",
+          "nuggets",
+          "pizza",
+          "drink",
+          "icecream"
+        ],
+        "unlocks": []
+      },
+      "19": {
+        "maxCustomers": 4,
+        "arrivalGap": [
+          2.5,
+          4.5
+        ],
+        "patience": 26,
+        "items": [
+          "fries",
+          "burger",
+          "cheeseburger",
+          "garden_burger",
+          "deluxe_burger",
+          "nuggets",
+          "pizza",
+          "drink",
+          "icecream"
+        ],
+        "unlocks": []
+      },
+      "20": {
+        "maxCustomers": 4,
+        "arrivalGap": [
+          2.5,
+          4.4
+        ],
+        "patience": 25,
+        "items": [
+          "fries",
+          "burger",
+          "cheeseburger",
+          "garden_burger",
+          "deluxe_burger",
+          "nuggets",
+          "pizza",
+          "drink",
+          "icecream"
+        ],
+        "unlocks": [
+          "Kitchen Boss"
+        ]
+      }
+    },
+    "afterLast": {
+      "patienceStepPerLevel": -0.5,
+      "patienceFloor": 22,
+      "arrivalGapStepPerLevel": -0.05,
+      "arrivalGapFloor": [
+        2.2,
+        3.8
+      ]
+    }
   }
 }

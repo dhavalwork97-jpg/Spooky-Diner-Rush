@@ -1,12 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rotateMessage } from '../src/systems/Orientation';
 import { AudioSystem } from '../src/systems/AudioSystem';
-import { INTRO_VIDEO_ENABLED, IS_CRAZYGAMES_BUILD } from '../src/build/target';
+import { IS_CRAZYGAMES_BUILD } from '../src/build/target';
 
 describe('build target', () => {
-  it('the normal (test) build keeps the intro video; only --mode crazygames turns it off', () => {
+  it('the normal (test) build is not the CrazyGames build; only --mode crazygames turns that on', () => {
     expect(IS_CRAZYGAMES_BUILD).toBe(false);
-    expect(INTRO_VIDEO_ENABLED).toBe(true);
   });
 });
 

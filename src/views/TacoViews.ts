@@ -71,9 +71,14 @@ const PAN_FLIPPED = [true, false, true, false];
 const PAN_PROTEIN = 'chicken';
 /** A pan with its handle is about this much wider than the pan's tap zone (which covers the bowl). */
 const PAN_WIDTH_PER_ZONE = 1.23;
-/** The two back pans are drawn a little smaller and higher, and behind the front pair, so pans and handles never cover each other. */
+/** The two back pans are drawn a little smaller, and behind the front pair, so pans and handles never cover each other.
+ *  They sit exactly on the pans painted in the kitchen picture (lifting them off the painted pan drew every back pan twice). */
 const BACK_PAN_SCALE = 0.9;
-const BACK_PAN_LIFT = 0.025; // of the kitchen height
+/** The pan picture painted for the back-right burner sits a little left of that pan's tap zone, so everything drawn for that pan
+ *  (pan, food, timer, steam, flights) is shifted left by this much (of the kitchen width) to land on the painted pan. The tap zone itself is unchanged. */
+const PAN_VIEW_DX = [0, 0, 0, -0.0145];
+/** The cook timer above a back pan sits this far higher (of the kitchen height), on the stove rail. */
+const BACK_RING_LIFT = 0.025;
 /** Cook timer rings (fractions of the kitchen height; radii in logical px). */
 const RING_ABOVE = 0.035;
 const RING_BELOW = 0.037;
@@ -260,10 +265,10 @@ export class TacoViews {
   private buildRings(): void {
     if (!this.makeRing) return;
     const make = this.makeRing;
-    const at = (z: TacoZone, fy: number, r: number): Ring => make(this.bg.x + (z.x + z.width / 2) * this.bg.width, this.bg.y + fy * this.bg.height, r);
+    const at = (z: TacoZone, fy: number, r: number): Ring => make(this.bg.x + (z.x + this.viewDx(z) + z.width / 2) * this.bg.width, this.bg.y + fy * this.bg.height, r);
     for (const z of this.zones('pan')) {
       const front = z.height > 0.075;
-      this.panRings[z.index ?? 0] = at(z, front ? z.y + z.height + RING_BELOW : z.y - RING_ABOVE - BACK_PAN_LIFT, PAN_RING_R);
+      this.panRings[z.index ?? 0] = at(z, front ? z.y + z.height + RING_BELOW : z.y - RING_ABOVE - BACK_RING_LIFT, PAN_RING_R);
     }
     for (const z of this.zones('oven')) this.ovenRings[z.index ?? 0] = at(z, OVEN_RING_Y, OVEN_RING_R);
   }
@@ -335,6 +340,8 @@ export class TacoViews {
       if (baseFrame === 0) panProtein = EMPTY_PAN_SHEET;
       const panName = `pan_${PAN_COLOURS[i] ?? 'red'}_${panProtein}`;
       if (zone) this.putPan(this.panBase, i, zone, panName, baseFrame, `${i}:${panProtein}`, phase, PAN_FLIPPED[i] ?? false);
+      // The kitchen picture already has four painted empty pans: draw our own pan only while it has something in it.
+      this.panBase[i]?.img.setVisible(baseFrame !== 0);
       this.updatePanOver(i, panName, blend);
       this.updatePressPlate(i, zone, p && p.what.kind === 'press' && p.phase !== 'burnt' ? p.t : null);
       this.put(this.pans, i, 'pan', food);
@@ -418,11 +425,16 @@ export class TacoViews {
     });
   }
 
+  /** How far to the right (kitchen width fraction) what is drawn for this zone sits from the zone itself: only the pans differ (see PAN_VIEW_DX). */
+  private viewDx(z: TacoZone): number {
+    return z.action === 'pan' ? (PAN_VIEW_DX[z.index ?? 0] ?? 0) : 0;
+  }
+
   /** Centre and size of a tap zone in logical pixels, for pointers, rings and flights. */
   spot(zone: TacoZone): { x: number; y: number; w: number; h: number } {
     const w = zone.width * this.bg.width;
     const h = zone.height * this.bg.height;
-    return { x: this.bg.x + zone.x * this.bg.width + w / 2, y: this.bg.y + zone.y * this.bg.height + h / 2, w, h };
+    return { x: this.bg.x + (zone.x + this.viewDx(zone)) * this.bg.width + w / 2, y: this.bg.y + zone.y * this.bg.height + h / 2, w, h };
   }
 
   /** Where the plate's food sits, so flights land on it. */
@@ -567,11 +579,11 @@ export class TacoViews {
     if (String(slot.img.frame.name) !== String(frame)) slot.img.setFrame(frame);
     const back = z.height <= 0.075;
     const scale = ((z.width * this.bg.width * PAN_WIDTH_PER_ZONE) / box.w) * (back ? BACK_PAN_SCALE : 1);
-    const lift = back ? BACK_PAN_LIFT * this.bg.height : 0;
     slot.img.setScale(scale);
     // Mirrored pans line their right edge up with the zone's right edge, so the handle sticks out to the left.
-    const left = flip ? this.bg.x + (z.x + z.width) * this.bg.width - (meta.frameWidth - box.x) * scale : this.bg.x + z.x * this.bg.width - box.x * scale;
-    slot.img.setPosition(left, this.bg.y + z.y * this.bg.height - box.y * scale - lift);
+    const zx = z.x + this.viewDx(z);
+    const left = flip ? this.bg.x + (zx + z.width) * this.bg.width - (meta.frameWidth - box.x) * scale : this.bg.x + zx * this.bg.width - box.x * scale;
+    slot.img.setPosition(left, this.bg.y + z.y * this.bg.height - box.y * scale);
     slot.img.setTint(phase === 'danger' ? 0xffb080 : 0xffffff);
   }
 
@@ -698,9 +710,8 @@ export class TacoViews {
     // Pan and oven food sits low-centre in the bowl; plate items sit near the bottom of their zone.
     const front = z.height > 0.075; // the two front pans are drawn bigger and lower than the back pair
     const baseline = kind === 'plate' ? 0.8 : kind === 'pan' && front ? 0.88 : 0.8;
-    const lift = kind === 'pan' && !front ? BACK_PAN_LIFT : 0;
     slot.img.setDepth(kind === 'pan' && !front ? DEPTH - 1.5 : DEPTH);
-    slot.img.setPosition(this.bg.x + (z.x + z.width / 2) * this.bg.width, this.bg.y + (z.y + z.height * baseline - lift) * this.bg.height);
+    slot.img.setPosition(this.bg.x + (z.x + this.viewDx(z) + z.width / 2) * this.bg.width, this.bg.y + (z.y + z.height * baseline) * this.bg.height);
     slot.img.setTint(face.phase === 'danger' ? 0xffb080 : 0xffffff);
     this.syncOver(slot, face);
   }

@@ -1,4 +1,5 @@
 import { CrazyGames } from '../sdk/crazygames';
+import type { AdSdk } from '../systems/SceneLifecycle';
 import type { AdService, BannerService } from './types';
 
 /**
@@ -30,6 +31,19 @@ export const ads: AdService = {
   midgameAd: (onStart, now) => impl.midgameAd(onStart, now),
   canShowRewarded: () => impl.canShowRewarded(),
   rewardedAd: (onStart, now) => impl.rewardedAd(onStart, now),
+};
+
+/**
+ * What the shared ad-break controller (`AdBreakController` in src/systems/SceneLifecycle.ts, used by the diner, Taco Truck and Pizza Place)
+ * talks to: THIS build's ad network (CrazyGames, AdMob or LevelPlay, through `ads` above) for the ads, and the CrazyGames gameplay signals,
+ * which do nothing outside the browser (the Android app never loads the CrazyGames SDK).
+ * The controller grants nothing itself: the rewarded Reopen (100 reputation) is applied only after `rewardedAd` resolved true.
+ */
+export const adSdk: AdSdk = {
+  midgameAd: (onStart) => ads.midgameAd(onStart),
+  rewardedAd: (onStart) => ads.rewardedAd(onStart),
+  gameplayStart: () => CrazyGames.gameplayStart(),
+  gameplayStop: () => CrazyGames.gameplayStop(),
 };
 
 export const banner: BannerService = {

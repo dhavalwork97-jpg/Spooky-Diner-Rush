@@ -69,11 +69,11 @@ describe('perfect bake boundaries (pure)', () => {
 describe('perfect bake in the kitchen', () => {
   const serveAt = (t: number) => {
     const k = make();
-    const c = cust(k, ['cheese_pizza']);
-    const b = bake(k, t);
+    cust(k, ['cheese_pizza']);
+    bake(k, t);
     k.tapOven(0);
     const before = k.coins;
-    k.serveBoard(b, c.id);
+    k.tapPlate(k.plates.findIndex((p) => p !== null));
     return { k, gained: k.coins - before };
   };
   it('a perfect pizza earns the extra tip and a perfectBake event; a late one does not', () => {
@@ -109,24 +109,21 @@ describe('perfect bake in the kitchen', () => {
     expect(perfects(k)).toHaveLength(0);
     expect(k.ovens[0]!.t).toBe(R - 1);
   });
-  it('a side from the small oven or fries from the fryer count too; ice cream never does', () => {
+  it('a pizza from the small pizza oven counts too', () => {
     const k = make();
-    const c = cust(k, ['garlic_bread', 'fries', 'ice_cream']);
-    k.startSide('garlic_bread');
-    k.startFried('fries');
-    k.startIce();
-    k.smallOven[0]!.t = P.timed.side.readyAfter + 0.5;
-    k.smallOven[0]!.phase = 'ready';
-    k.fryer[0]!.t = P.timed.fries.readyAfter + 2; // second half of ready: not perfect
-    k.fryer[0]!.phase = 'ready';
-    k.ice[0]!.t = 99;
-    k.ice[0]!.phase = 'ready';
-    expect(k.serveTray('small', 0, c.id)).toBe(true);
-    expect(k.serveTray('fryer', 0, c.id)).toBe(true);
-    expect(k.serveIce(0, c.id)).toBe(true);
+    const c = cust(k, ['cheese_pizza']);
+    const b = k.startPizza()!;
+    k.addIngredient('sauce:tomato', b);
+    k.addIngredient('cheese:mozzarella', b);
+    k.finishPizza(b);
+    expect(k.sendToSmallPizzaOven(b)).toBe(true);
+    k.smallPizzaOven!.t = R + 0.5;
+    k.smallPizzaOven!.phase = 'ready';
+    expect(k.tapSmallPizzaOven()).toBe(true);
     expect(perfects(k)).toHaveLength(1);
     expect(perfects(k)[0]).toMatchObject({ where: 'small' });
-    expect(c.perfectTips).toBe(perfectTip(k.dishDef('garlic_bread')!.price, P.perfectBake.tipFraction));
+    expect(k.tapPlate(0)).toBe(true);
+    expect(c.perfectTips).toBe(perfectTip(k.dishDef('cheese_pizza')!.price, P.perfectBake.tipFraction));
   });
   it('the cooking timers are untouched: a pizza still turns ready, warning and burnt at the same seconds', () => {
     const k = make();

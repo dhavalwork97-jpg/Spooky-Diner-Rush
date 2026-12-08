@@ -205,7 +205,9 @@ export class CustomerView {
     c.items.forEach((k, i) => {
       const ix = (i - (n - 1) / 2) * gap;
       this.iconXs.push(ix);
-      const icon = scene.add.image(ix, -bg.displayHeight * 0.5, k === 'burger' ? 'bun_top' : `${k}_cooked`);
+      const iconKey = k === 'burger' ? 'bun_top' : `${k}_cooked`;
+      // The burger-variant icons load in the background; if one is not here yet, show the plain burger instead of a missing-picture box.
+      const icon = scene.add.image(ix, -bg.displayHeight * 0.5, scene.textures.exists(iconKey) ? iconKey : 'bun_top');
       icon.setScale(iconW / icon.width);
       this.bubble.add(icon);
     });
@@ -260,7 +262,7 @@ export class CustomerView {
     this.barY = barBottom;
     this.barFrame = scene.add.image(this.x, barBottom, 'patience_bar_frame').setOrigin(0.5, 0).setDepth(311);
     this.barFrame.setScale(BAR_W / this.barFrame.width);
-    this.bar = scene.add.graphics().setDepth(310);
+    this.bar = scene.add.graphics().setDepth(312); // above the frame (311): the frame art has a solid centre
     const coin = scene.add.image(-18, 0, 'coin');
     coin.setScale(18 / coin.width);
     const priceText = scene.add.text(-4, 0, String(c.price), { fontFamily: FONT, fontSize: '20px', color: '#FFF4DC', stroke: '#2B1B17', strokeThickness: 4 }).setOrigin(0, 0.5);
