@@ -32,11 +32,11 @@ describe('cover loading screen', () => {
   });
   it('CrazyGames: loadingStart before the game starts, loadingStop right before the first scene', () => {
     const m = src('src/main.ts');
-    expect(m.indexOf('CrazyGames.loadingStart()')).toBeGreaterThan(-1);
-    expect(m.indexOf('CrazyGames.loadingStart()')).toBeLessThan(m.indexOf('start();'));
+    expect(m.indexOf('Platform.loadingStart()')).toBeGreaterThan(-1);
+    expect(m.indexOf('Platform.loadingStart()')).toBeLessThan(m.indexOf('start();'));
     const t = src('src/scenes/BootScene.ts');
-    expect(t.indexOf('CrazyGames.loadingStop()')).toBeGreaterThan(-1);
-    expect(t.indexOf('CrazyGames.loadingStop()')).toBeLessThan(t.indexOf('this.scene.start(next'));
+    expect(t.indexOf('Platform.loadingStop()')).toBeGreaterThan(-1);
+    expect(t.indexOf('Platform.loadingStop()')).toBeLessThan(t.indexOf('this.scene.start(next'));
   });
 });
 

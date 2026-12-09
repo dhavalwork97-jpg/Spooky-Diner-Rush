@@ -7,7 +7,7 @@ import { RestaurantSelectScene } from './scenes/RestaurantSelectScene';
 import { TacoScene } from './scenes/TacoScene';
 import { PizzaScene } from './scenes/PizzaScene';
 import { RestaurantLoadScene } from './scenes/RestaurantLoadScene';
-import { CrazyGames } from './sdk/crazygames';
+import { Platform } from './sdk/platform';
 import { initOrientation } from './systems/Orientation';
 import { audio } from './systems/AudioSystem';
 
@@ -32,8 +32,8 @@ for (const type of ['pointerup', 'touchend', 'click', 'keydown'] as const) {
 }
 
 // The CrazyGames SDK must be ready before the save data is read in BootScene.
-void CrazyGames.init().then(() => {
-  CrazyGames.watchPlatformMute((muted) => audio.setPlatformMuted(muted)); // the platform's mute setting wins over the in-game button
-  CrazyGames.loadingStart();
+void Platform.init().then(() => {
+  Platform.watchPlatformMute((muted) => audio.setPlatformMuted(muted)); // the platform's mute setting wins over the in-game button
+  Platform.loadingStart();
   start();
 });

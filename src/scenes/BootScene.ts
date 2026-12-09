@@ -10,7 +10,7 @@ import decorJson from '../../data/decor.json';
 import recipebookJson from '../../data/recipebook.json';
 import restaurantMenuJson from '../../data/restaurant_menu.json';
 import { assertValid, validateXp, validateAssets, validateRestaurants, validateUpgrades, validateCareer, validateChef, validateStory, validateDecor, validateRecipeBook, validateRestaurantMenu, type AssetDef, type RestaurantDef } from '../data/validate';
-import { CrazyGames } from '../sdk/crazygames';
+import { Platform } from '../sdk/platform';
 import { SaveSystem } from '../systems/SaveSystem';
 import { buildAllTextures } from '../art/builders';
 import { defaultConfig } from '../game/config';
@@ -105,7 +105,7 @@ export class BootScene extends Phaser.Scene {
       const start = (): void => {
         if (started) return;
         started = true;
-        CrazyGames.loadingStop();
+        Platform.loadingStop();
         void this.scene.start(next, { restaurantId: start0 });
       };
       this.game.events.once(Phaser.Core.Events.POST_RENDER, start);

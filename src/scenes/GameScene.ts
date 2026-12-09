@@ -32,7 +32,7 @@ import { CORNER_NOTE, dinerOrderNote } from '../game/orderNote';
 import { arcTo, flyCoins } from '../anim/fly';
 import { audio } from '../systems/AudioSystem';
 import { RoomFx } from '../anim/roomFx';
-import { CrazyGames } from '../sdk/crazygames';
+import { Platform } from '../sdk/platform';
 import { KitchenState, type GameEvent } from '../game/KitchenState';
 import { isBurgerKind, levelDef, type DecorDef, type EventDef } from '../game/config';
 import { nextHint, tutorialActive } from '../game/tutorial';
@@ -256,7 +256,7 @@ export class GameScene extends Phaser.Scene {
 
     this.game.events.on(Phaser.Core.Events.BLUR, this.onBlur, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
-    CrazyGames.gameplayStart();
+    Platform.gameplayStart();
     this.lastSave = performance.now();
 
     // Test hook for the browser test scripts; not present in the CrazyGames build.
@@ -898,13 +898,13 @@ export class GameScene extends Phaser.Scene {
         this.hand.hide();
         audio.play('close');
         audio.setSizzle(0);
-        CrazyGames.gameplayStop();
+        Platform.gameplayStop();
         this.overlay.show(
           'Closed',
           'Too many unhappy customers.\nYour level, XP and coins are safe.' + this.comeBackLine(),
           'Reopen',
           () => this.breakAd(() => this.state.reopen()),
-          CrazyGames.canShowRewarded() ? { label: 'Watch an ad: reopen at full reputation', onPress: () => this.reviveWithAd() } : undefined,
+          Platform.canShowRewarded() ? { label: 'Watch an ad: reopen at full reputation', onPress: () => this.reviveWithAd() } : undefined,
         );
         break;
       case 'reopened':
@@ -919,7 +919,7 @@ export class GameScene extends Phaser.Scene {
         this.custViews.forEach((c) => c.destroy());
         this.custViews.clear();
         this.overlay.hide();
-        CrazyGames.gameplayStart();
+        Platform.gameplayStart();
         break;
       case 'invalid':
         this.toast.show(e.message);
@@ -1282,7 +1282,7 @@ export class GameScene extends Phaser.Scene {
 
   private adHost(): AdHost {
     return {
-      sdk: CrazyGames,
+      sdk: Platform,
       pauseAudio: () => {
         audio.setSizzle(0);
         audio.pauseAll();
@@ -1449,8 +1449,8 @@ export class GameScene extends Phaser.Scene {
         audio.pauseAll();
       },
       resumeAudio: () => audio.resumeAll(),
-      gameplayStop: () => CrazyGames.gameplayStop(),
-      gameplayStart: () => CrazyGames.gameplayStart(),
+      gameplayStop: () => Platform.gameplayStop(),
+      gameplayStart: () => Platform.gameplayStart(),
       showPausedOverlay: (onResume) => this.overlay.show('Paused', '', 'Resume', onResume),
       hideOverlay: () => this.overlay.hide(),
     });
@@ -1499,6 +1499,6 @@ export class GameScene extends Phaser.Scene {
     audio.stopAmbience();
     this.roomFx?.destroy();
     this.roomFx = undefined;
-    CrazyGames.gameplayStop();
+    Platform.gameplayStop();
   }
 }

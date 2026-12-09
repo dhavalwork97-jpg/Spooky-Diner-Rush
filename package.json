@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:crazygames": "tsc --noEmit && vite build --mode crazygames",
+    "build:gamedistribution": "tsc --noEmit && vite build --mode gamedistribution",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

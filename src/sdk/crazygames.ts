@@ -2,6 +2,7 @@
 // so the game also runs locally and in tests.
 
 import { ADS_ENABLED } from '../build/target';
+import { AD_GAP_MS, AD_START_TIMEOUT_MS, AD_TIMEOUT_MS } from './adTiming';
 
 interface CGData {
   getItem(key: string): string | null;
@@ -28,12 +29,7 @@ function sdk(): CGSdk | undefined {
 let playing = false;
 let loading = false;
 let lastAdAt = -Infinity;
-/** Our own spacing between mid-game ads; the SDK enforces its own limits on top of this. */
-export const AD_GAP_MS = 180_000;
-/** An ad that never reports back must not freeze the game. */
-export const AD_TIMEOUT_MS = 90_000;
-/** If no ad has started this long after the request, stop waiting for it. */
-export const AD_START_TIMEOUT_MS = 8_000;
+export { AD_GAP_MS, AD_TIMEOUT_MS, AD_START_TIMEOUT_MS };
 
 export const CrazyGames = {
   /** Initialise the SDK (it must finish before the save data or any other call is used). Never throws; gives up after `ms`. */

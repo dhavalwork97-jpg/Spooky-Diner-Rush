@@ -28,7 +28,7 @@ import { tacoBadges, tacoEvents, tacoHaunted, TACO_BAT_LANE } from '../game/taco
 import { SaveSystem, type SaveData } from '../systems/SaveSystem';
 import { AdBreakController, DebugSaveGuard, handleSceneBlur, isPortraitBlocked, shouldTickSimulation, type AdHost } from '../systems/SceneLifecycle';
 import { LocalAnalytics } from '../telemetry/LocalAnalytics';
-import { CrazyGames } from '../sdk/crazygames';
+import { Platform } from '../sdk/platform';
 import { loadTacoArt, sheetKey, spriteKey, TacoViews } from '../views/TacoViews';
 import { TacoCustomers } from '../views/TacoCustomers';
 import { Hud } from '../views/Hud';
@@ -207,7 +207,7 @@ export class TacoScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-T', this.openRestaurants, this);
     this.game.events.on(Phaser.Core.Events.BLUR, this.onBlur, this);
     this.lastSave = performance.now();
-    CrazyGames.gameplayStart();
+    Platform.gameplayStart();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
     this.exposeTestHooks();
   }
@@ -396,7 +396,7 @@ export class TacoScene extends Phaser.Scene {
         this.cancelDrag();
         this.banner.hide();
         audio.setSizzle(0);
-        CrazyGames.gameplayStop();
+        Platform.gameplayStop();
         // The same Closed screen and buttons as the diner: Reopen (55 reputation) and, when an ad can play, the rewarded full reopen (100).
         // The reputation numbers live in the kitchen model's `reopen`; nothing is calculated here.
         this.overlay.show(
@@ -404,14 +404,14 @@ export class TacoScene extends Phaser.Scene {
           'Too many unhappy customers.\nYour level, XP and coins are safe.',
           'Reopen',
           () => this.breakAd(() => this.state.reopen()),
-          CrazyGames.canShowRewarded() ? { label: 'Watch an ad: reopen at full reputation', onPress: () => this.reviveWithAd() } : undefined,
+          Platform.canShowRewarded() ? { label: 'Watch an ad: reopen at full reputation', onPress: () => this.reviveWithAd() } : undefined,
         );
         break;
       case 'reopened':
         LocalAnalytics.track('reopened', 'taco_truck');
         this.overlay.hide();
         this.banner.hide();
-        CrazyGames.gameplayStart();
+        Platform.gameplayStart();
         break;
       case 'invalid':
         this.toast.show(e.message);
@@ -427,7 +427,7 @@ export class TacoScene extends Phaser.Scene {
 
   private adHost(): AdHost {
     return {
-      sdk: CrazyGames,
+      sdk: Platform,
       pauseAudio: () => {
         audio.setSizzle(0);
         audio.pauseAll();
@@ -474,8 +474,8 @@ export class TacoScene extends Phaser.Scene {
         audio.pauseAll();
       },
       resumeAudio: () => audio.resumeAll(),
-      gameplayStop: () => CrazyGames.gameplayStop(),
-      gameplayStart: () => CrazyGames.gameplayStart(),
+      gameplayStop: () => Platform.gameplayStop(),
+      gameplayStart: () => Platform.gameplayStart(),
       showPausedOverlay: (onResume) => this.overlay.show('Paused', '', 'Resume', onResume),
       hideOverlay: () => this.overlay.hide(),
     });
@@ -919,7 +919,7 @@ export class TacoScene extends Phaser.Scene {
     audio.stopAmbience();
     this.windowVideo?.destroy();
     this.windowVideo = undefined;
-    CrazyGames.gameplayStop();
+    Platform.gameplayStop();
   }
 
   /**
